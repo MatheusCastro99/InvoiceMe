@@ -131,7 +131,13 @@ const updateCustomer = asyncHandler(async (req, res) => {
     }
   }
 
-  const updatedCustomer = await CustomerModel.findOneAndUpdate({ _id: id, ownerId }, req.body, {
+  // Keep field keys only: an update operator in the body ($rename, $unset…) could
+  // move a value into ownerId or skip the validators (ADR-015)
+  const update = Object.fromEntries(
+    Object.entries(req.body).filter(([key]) => !key.startsWith("$"))
+  );
+
+  const updatedCustomer = await CustomerModel.findOneAndUpdate({ _id: id, ownerId }, update, {
     new: true,
     runValidators: true,
   });

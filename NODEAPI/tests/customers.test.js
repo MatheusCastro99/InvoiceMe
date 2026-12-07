@@ -615,4 +615,18 @@ describe("customer ownership (ADR-015)", () => {
     const stored = await CustomerModel.findById(mine._id);
     expect(stored.ownerId.toString()).toBe(ownerId.toString());
   });
+
+  it("ignores update operators in the body: a $rename can't move a value into ownerId", async () => {
+    // No companyEmail in the body, so the stored one is what $rename would move
+    const { companyEmail, ...body } = validCustomer({ companyName: "Renamed" });
+    const res = await request(app)
+      .put(`/api/v2/customers/${mine._id}`)
+      .send({ ...body, $rename: { companyEmail: "ownerId" } });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    const raw = await CustomerModel.collection.findOne({ _id: mine._id });
+    expect(raw.ownerId.toString()).toBe(ownerId.toString());
+    expect(await CustomerModel.countDocuments({ ownerId })).toBeGreaterThan(0);
+  });
 });
