@@ -368,8 +368,8 @@ const migrate = async ({ dryRun = false, log = () => {} } = {}) => {
   }
 
   result.indexes.push(
-    await planIndex(CustomerModel, "customers", "phoneNumber_1", hasDuplicates(customerPlan.finalValues), dryRun),
-    await planIndex(InvoiceModel, "invoices", "invoiceNumber_1", hasDuplicates(invoicePlan.finalValues), dryRun)
+    await planIndex(CustomerModel, "customers", "ownerId_1_phoneNumber_1", hasDuplicates(customerPlan.finalValues), dryRun),
+    await planIndex(InvoiceModel, "invoices", "ownerId_1_invoiceNumber_1", hasDuplicates(invoicePlan.finalValues), dryRun)
   );
 
   for (const line of readableReport(result, dryRun)) log(line);

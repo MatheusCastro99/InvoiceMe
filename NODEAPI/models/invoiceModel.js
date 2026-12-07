@@ -19,6 +19,14 @@ const lineItemSchema = new mongoose.Schema(
 
 const invoiceSchema = mongoose.Schema(
   {
+    // The user this record belongs to (ADR-015). Set by the controllers from req.user.id, never from the request body.
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      immutable: true,
+    },
+
     companyName: {
       type: String,
       required: [true, "Please enter Customer Name"],
@@ -118,10 +126,11 @@ const invoiceSchema = mongoose.Schema(
   }
 );
 
-// Unique invoice numbers. The index is partial so old rows without a number don't collide with each other.
+// Unique invoice numbers within one user's invoices (ADR-015). The index is partial so old rows without a number
+// don't collide with each other, and it leads with ownerId so it also serves the owner-only list query.
 // server.js builds it before the API takes requests (InvoiceModel.init()).
 invoiceSchema.index(
-  { invoiceNumber: 1 },
+  { ownerId: 1, invoiceNumber: 1 },
   { unique: true, partialFilterExpression: { invoiceNumber: { $type: "string" } } }
 );
 

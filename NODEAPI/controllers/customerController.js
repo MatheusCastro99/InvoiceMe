@@ -1,7 +1,8 @@
 /**
  * Customer Controller
- * Handles all customer-related operations
- * API v1.0+
+ * Handles all customer-related operations. Every query is limited to the signed-in user's own
+ * customers: `ownerId` is `req.user.id` (ADR-015), never a request field.
+ * API v1.0+ (v2.2: owner-scoped)
  */
 
 const CustomerModel = require("../models/customerModel");
@@ -35,12 +36,14 @@ const getCustomers = asyncHandler(async (req, res) => {
   );
   const skip = (page - 1) * limit;
 
-  const customers = await CustomerModel.find({})
+  const ownerId = req.user.id;
+
+  const customers = await CustomerModel.find({ ownerId })
     .skip(skip)
     .limit(limit)
     .sort({ createdAt: -1 });
 
-  const total = await CustomerModel.countDocuments();
+  const total = await CustomerModel.countDocuments({ ownerId });
 
   res.status(200).json({
     success: true,
@@ -60,7 +63,7 @@ const getCustomers = asyncHandler(async (req, res) => {
  */
 const getCustomerByID = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const customer = await CustomerModel.findById(id);
+  const customer = await CustomerModel.findOne({ _id: id, ownerId: req.user.id });
 
   if (!customer) {
     throw new NotFoundError(MESSAGES.CUSTOMER_NOT_FOUND);
@@ -82,8 +85,9 @@ const postCustomer = asyncHandler(async (req, res) => {
   // Phone numbers are stored as digits, so a duplicate is found in any accepted format
   req.body.phoneNumber = normalizePhoneNumber(req.body.phoneNumber);
 
-  // Check for duplicate phone number
+  // Check for a duplicate phone number among this user's customers
   const existingCustomer = await CustomerModel.findOne({
+    ownerId: req.user.id,
     phoneNumber: req.body.phoneNumber,
   });
 
@@ -91,7 +95,7 @@ const postCustomer = asyncHandler(async (req, res) => {
     throw new ConflictError(MESSAGES.DUPLICATE_CUSTOMER);
   }
 
-  const customer = await CustomerModel.create(req.body);
+  const customer = await CustomerModel.create({ ...req.body, ownerId: req.user.id });
 
   res.status(201).json({
     success: true,
@@ -107,7 +111,9 @@ const postCustomer = asyncHandler(async (req, res) => {
 const updateCustomer = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const customer = await CustomerModel.findById(id);
+  const ownerId = req.user.id;
+
+  const customer = await CustomerModel.findOne({ _id: id, ownerId });
   if (!customer) {
     throw new NotFoundError(MESSAGES.CUSTOMER_NOT_FOUND);
   }
@@ -117,6 +123,7 @@ const updateCustomer = asyncHandler(async (req, res) => {
   // Check for duplicate phone number if changed
   if (req.body.phoneNumber && req.body.phoneNumber !== customer.phoneNumber) {
     const existingCustomer = await CustomerModel.findOne({
+      ownerId,
       phoneNumber: req.body.phoneNumber,
     });
     if (existingCustomer) {
@@ -124,7 +131,7 @@ const updateCustomer = asyncHandler(async (req, res) => {
     }
   }
 
-  const updatedCustomer = await CustomerModel.findByIdAndUpdate(id, req.body, {
+  const updatedCustomer = await CustomerModel.findOneAndUpdate({ _id: id, ownerId }, req.body, {
     new: true,
     runValidators: true,
   });
@@ -143,7 +150,7 @@ const updateCustomer = asyncHandler(async (req, res) => {
 const delCustomer = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const customer = await CustomerModel.findByIdAndDelete(id);
+  const customer = await CustomerModel.findOneAndDelete({ _id: id, ownerId: req.user.id });
 
   if (!customer) {
     throw new NotFoundError(MESSAGES.CUSTOMER_NOT_FOUND);

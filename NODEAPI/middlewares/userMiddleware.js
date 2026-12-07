@@ -21,7 +21,7 @@ const userMiddleware = asyncHandler(async (req, res, next) => {
   const user = await UserModel.findOneAndUpdate(
     { oid },
     { $setOnInsert: { oid } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: "after" }
   );
 
   req.user = { id: user._id, oid };
