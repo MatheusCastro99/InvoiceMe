@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: 2026-11-20
+Last updated: 2026-12-07
 
 The standing rules every change to InvoiceMe must follow. A one-off choice is not a rule: it goes in its issue or pull request.
 
@@ -96,15 +96,18 @@ Rules:
 Status: Accepted, current
 
 ### ADR-008
-An invoice stores a copy of the customer's fields as they were when it was saved. It does not reference the customer record.
+An invoice stores a copy of the customer's fields as they were when it was saved, and the id of the customer it was made for. The copy is what the invoice shows; the id is used only to find a customer's invoices.
 
 Reason:
 - An invoice is a record of what was billed, to whom, at that time; a later change to the customer must not rewrite it.
+- Matching invoices by a copied field loses them when that field changes (a renamed customer, #153); an id doesn't change.
 
 Rules:
 - A change to a customer never updates their existing invoices.
+- Deleting a customer leaves their invoices, and the id on them, untouched; the id then names no customer.
+- The id is never used to show or rewrite an invoice's customer details.
 
-Status: Accepted, current
+Status: Accepted, pending (#184 stores the id; #186 gives it to existing invoices)
 
 ### ADR-009
 Components change what the page shows through React state. They never read or change the DOM directly (`document.getElementById`, `classList`).
@@ -193,6 +196,38 @@ Consequences:
 - Atlas M0 has no backups; Epic 6 revisits this.
 - Running the app locally with sign-in needs an Entra external tenant and app registrations, which the owner sets up and #172's README describes. The local dev signer (`npm run dev:auth`, #172) runs the app with sign-in and no tenant.
 - `JWT_SECRET` in `NODEAPI/.env.example` was used by nothing; removed in #171.
-- The user is the `oid` claim (#171).
+- The user is the `oid` claim (#171); ADR-015 maps it to a local user record, whose id is `req.user.id`.
 
 Status: Accepted, pending (the owner's walk-through against a real Entra tenant)
+
+### ADR-015
+Every customer and invoice belongs to one user, and the API reads, changes and deletes only the signed-in user's own records. A user is a record in a local `users` collection, found or created from the token's `oid` (ADR-014); records name their owner by that record's id.
+
+Reason:
+- Epic 3 opens the app to more than one business, and today every signed-in user sees all the data.
+- A local user record keeps the data's keys independent of the sign-in provider: a tenant or provider change rewrites one field per user, not every record.
+
+Options considered (as put to the owner on 2026-12-07; the chosen one is marked):
+- Owner key: the token's `oid` stored as `ownerId` on each record; or the id of a local `users` record. Chosen: the local `users` record.
+- Another user's record: 404, the same answer as a missing record, so the API never reveals whether the id exists (chosen); or 403, which confirms the id exists and needs a fetch-then-compare on every route.
+- Business profile: its own collection, one document per user (chosen); or fields on the user record.
+- A new user's empty profile: a notice with nothing blocked; the PDF blocked until the business is named; or the profile screen after the first sign-in, which the user can skip. Chosen: the profile screen.
+- User record: found or created on every request, right after `authMiddleware` (chosen); or created by an explicit sign-in call, which adds a client step and a race on first load.
+- Migration's first user: a script argument; an environment variable (chosen); or whoever signs in first, which lets anyone claim all the data.
+
+Rules:
+- `users` has one record per `oid`, unique on `oid`. A step right after `authMiddleware` finds or creates it from the verified token and sets `req.user.id` to the local user's id; the `oid` stays available beside it.
+- `ownerId` is set from `req.user.id` only, never from the request body, and never changed.
+- In the API, every customer and invoice query, counts, duplicate checks and pagination included, is filtered by `ownerId`.
+- Another user's record answers 404 with the missing-record message (`CUSTOMER_NOT_FOUND`, `INVOICE_NOT_FOUND`) through `errorMiddleware` (ADR-001, ADR-005).
+- A customer's phone number and an invoice number are unique within one owner's data: compound unique indexes on `ownerId` and the field. A duplicate within one owner answers 409.
+- The business profile is its own collection, one document per user, unique on the user's id, read and saved only by that user.
+- After their first sign-in a new user goes to the profile screen and can skip it; once they save or skip, they aren't sent there again. A PDF made with no profile prints no placeholder text.
+- The migration's first user is named by `MIGRATION_OWNER_OID`, an environment variable holding that user's `oid`, listed with no value in `NODEAPI/.env.example` (ADR-007). The script finds or creates that user record and gives it the unowned data.
+
+Consequences:
+- Until #186 runs, a database created before Epic 3 shows no data to any user and keeps its database-wide unique indexes.
+- Each `/api/v2/` request makes one more indexed query.
+- Epic 6's account deletion and data export work by the user's id.
+
+Status: Accepted, pending (#183–#186)
