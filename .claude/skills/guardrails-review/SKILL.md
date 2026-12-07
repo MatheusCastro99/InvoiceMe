@@ -51,6 +51,7 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 
 ### Invoices (ADR-008)
 - `NODEAPI/models/invoiceModel.js` keeps its own copy of the customer's fields, and a customer update in `customerController.js` does not touch invoices.
+- A new invoice stores its customer's id beside the copy; the id is used only to find a customer's invoices, never to show or rewrite the invoice's customer fields. Deleting a customer doesn't touch invoices.
 
 ### Frontend state and components (ADR-009, ADR-011)
 - New or changed code in `FRONTEND/src/` adds no `document.getElementById`, `querySelector` or `classList` call.
@@ -66,6 +67,14 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 - `FRONTEND/` holds no client secret, and no `VITE_` variable carries one.
 - Entra settings (authority, client ids, audience, scope) come from environment variables listed in the project's `.env.example` with no real value (ADR-007); the diff holds no real tenant id or client id.
 - Tests make no network call to Entra: they sign their tokens with a local test key.
+
+### Data ownership (ADR-015)
+- Every customer, invoice and profile query is filtered by the signed-in user's id, counts, duplicate checks and pagination included. A `find({})`, or a `findById`/`findByIdAndUpdate`/`findByIdAndDelete` by id alone, on these models is a finding.
+- The owner is set from `req.user.id` and never from the request body, and an update can't change it.
+- The user record is found or created from the verified token's `oid`, never from a request field.
+- Another user's record answers 404 with the missing-record message (`CUSTOMER_NOT_FOUND`, `INVOICE_NOT_FOUND`) through `errorMiddleware`; a 403, or a message that differs from a missing record's, is a finding.
+- The phone-number and invoice-number unique indexes are compound with `ownerId`.
+- Tests use two users and check that neither reads, changes nor deletes the other's records.
 
 ### Simplicity
 - The following are **not** defects: a global state store, a data-fetching library, TypeScript, and a service or repository layer between controllers and models. Recommend one only when a concrete, present problem needs it, and name that problem.
@@ -95,10 +104,10 @@ Sections 5 and 6 apply when this skill is used inline. The red-team agent uses i
 
 | Level | Meaning | Examples here | Action |
 |---|---|---|---|
-| **Critical** | Wrong or lost data, a crash, exposed secrets, or a broken standing rule | A connection string committed (ADR-007); a customer update that rewrites saved invoices (ADR-008); a final price computed in the frontend instead of by the server (ADR-004) | Fix before merge |
+| **Critical** | Wrong or lost data, a crash, exposed secrets, or a broken standing rule | A connection string committed (ADR-007); a customer update that rewrites saved invoices (ADR-008); a query that returns or changes another user's records (ADR-015); a final price computed in the frontend instead of by the server (ADR-004) | Fix before merge |
 | **Major** | A real reliability or maintainability risk | An API URL written in a page (ADR-002); a new client check that disagrees with `validators.js` (ADR-003); a controller that answers an error itself (ADR-001) | Fix before the next issue |
 | **Minor** | Friction, clarity, naming | A handler named outside the pattern (ADR-006); a leftover `console.log` | Mention; fix if cheap |
-| **Accepted trade-off** | Intentional, per the documents | The existing code that a pending rule (ADR-003, ADR-005, ADR-009, ADR-011, ADR-014) has not brought in line yet; the project runs locally only | Don't raise it again |
+| **Accepted trade-off** | Intentional, per the documents | The existing code that a pending rule (ADR-003, ADR-005, ADR-008, ADR-009, ADR-011, ADR-014, ADR-015) has not brought in line yet; the project runs locally only | Don't raise it again |
 
 ## 6. Output
 
