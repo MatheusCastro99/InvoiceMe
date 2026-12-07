@@ -48,7 +48,7 @@ The project is currently in an active MVP / production-ready iteration for small
 - Create customer records with validation
 - Edit existing profiles
 - Delete records with confirmation flows
-- Prevent duplicate phone numbers on create/update, whatever the format they are typed in
+- Prevent duplicate phone numbers among your own customers on create/update, whatever the format they are typed in
 
 **Invoice Management**
 
@@ -56,12 +56,13 @@ The project is currently in an active MVP / production-ready iteration for small
 - Calculate tax by state
 - Keep an invoice history (list and delete)
 - Generate invoice data ready for export and PDF rendering
-- Track invoice numbers to avoid duplicates
+- Track invoice numbers to avoid duplicates among your own invoices
 
 **Sign-in**
 
 - Sign in, create an account and sign out through Microsoft Entra External ID
 - A sign-in page with clear messages when a session ends or sign-in fails
+- Each user sees only their own customers and invoices (API v2.2); the same phone or invoice number can be used by two different users
 - The API checks the access token on every `/api/v2/` request
 - A local dev signer for development with no tenant
 
@@ -87,7 +88,7 @@ The project is currently in an active MVP / production-ready iteration for small
 - Company name: required
 - Phone: Valid US format
 - Date of service: required, a real date written YYYY-MM-DD
-- Invoice number: required and unique
+- Invoice number: required and unique among your own invoices
 - State: a code in the tax table
 - Line items: each with a description, a quantity above 0 and a price in whole cents; without line items, a subtotal in whole cents, 0 or more
 
@@ -136,7 +137,11 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.1 (current)
+### v2.2 (current)
+
+Every customer and invoice belongs to the signed-in user, who sees and changes only their own; phone and invoice numbers are unique per user. A database created before this version shows no data to any user until the records are given an owner (#186). The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
+
+### v2.1
 
 Every `/api/v2/` request needs a signed-in user (Microsoft Entra External ID), and the frontend has a sign-in page. A local dev signer runs the app without a tenant. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 
@@ -198,12 +203,12 @@ InvoiceMe/
 │   ├── controllers/    # Business logic
 │   ├── models/         # MongoDB schemas
 │   ├── routes/         # Route handlers
-│   ├── middlewares/    # Sign-in check, validation and error handling
+│   ├── middlewares/    # Sign-in check, user record, validation and error handling
 │   ├── utils/          # Validators, error classes, tax table, money and response messages
 │   ├── scripts/        # Dev signer (dev:auth) and the v2 data migration
 │   ├── tests/          # Jest + Supertest suite; setup in tests/setup/
 │   ├── app.js          # Express app: middleware, routes, error handling
-│   ├── server.js       # Bootstrap: env, MongoDB connection, customer and invoice indexes, listen
+│   ├── server.js       # Bootstrap: env, MongoDB connection, user, customer and invoice indexes, listen
 │   ├── jest.config.js
 │   ├── API_DOCUMENTATION.md # API reference
 │   ├── VersionLog.md   # API change log
@@ -393,7 +398,7 @@ Use your own connection string in place of the placeholders below, and keep it o
    npm run migrate:v2 -- --dry-run
    ```
 
-   `MONGO_URL` comes from `NODEAPI/.env` or the environment; without it the script refuses to run. It prints the host and database it will use, never the credentials. Fix each problem by hand, for example two customers with the same phone number or two invoices with the same number, and run the dry run again. It exits 0 only when nothing is reported and the unique indexes can be built.
+   `MONGO_URL` comes from `NODEAPI/.env` or the environment; without it the script refuses to run. It prints the host and database it will use, never the credentials. Fix each problem by hand, for example two customers with the same phone number or two invoices with the same number, and run the dry run again. It exits 0 only when nothing is reported and the unique indexes (per owner: `ownerId_1_phoneNumber_1` and `ownerId_1_invoiceNumber_1`) can be built. A record stored before v2.2 has no owner, and the index treats a missing owner as one value, so the old records are still checked for duplicates among themselves.
 4. **Run.**
 
    ```bash

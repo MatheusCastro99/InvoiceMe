@@ -5,7 +5,7 @@ Last updated: 2026-12-07
 The standing rules every change to InvoiceMe must follow. A one-off choice is not a rule: it goes in its issue or pull request.
 
 ### ADR-001
-Every request to a resource under `/api/v2/` takes one path: the sign-in check (`authMiddleware`), router, validation middleware where the route has one, controller wrapped in `express-async-handler`, Mongoose model where the resource is stored. Errors are thrown as the error classes in `NODEAPI/utils/errors.js` and answered by `errorMiddleware`.
+Every request to a resource under `/api/v2/` takes one path: the sign-in check (`authMiddleware`), the user record (`userMiddleware`, ADR-015), router, validation middleware where the route has one, controller wrapped in `express-async-handler`, Mongoose model where the resource is stored. Errors are thrown as the error classes in `NODEAPI/utils/errors.js` and answered by `errorMiddleware`.
 
 Reason:
 - One path means one place to add a check, and one shape for every answer the frontend reads.
