@@ -61,11 +61,11 @@ describe("authMiddleware", () => {
   });
 
   describe("a valid token", () => {
-    it("passes and sets req.user.id to the oid claim", async () => {
+    it("passes and sets req.user.oid to the oid claim", async () => {
       const { req, error } = await run(`Bearer ${await signTestToken()}`);
 
       expect(error).toBeUndefined();
-      expect(req.user).toEqual({ id: TEST_OID });
+      expect(req.user).toEqual({ oid: TEST_OID });
     });
 
     it("accepts the scheme in any letter case, and the scope among several", async () => {
@@ -74,7 +74,7 @@ describe("authMiddleware", () => {
       const { req, error } = await run(`bearer ${token}`);
 
       expect(error).toBeUndefined();
-      expect(req.user.id).toBe(TEST_OID);
+      expect(req.user.oid).toBe(TEST_OID);
     });
 
     it("accepts a token that expired less than the 60 s clock tolerance ago", async () => {

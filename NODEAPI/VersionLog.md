@@ -228,3 +228,15 @@ Currently, 5 states are available for auto tax calculation. They are:
 ### Local dev signer (#172):
 
 - `npm run dev:auth` (`scripts/devAuth.js`) runs the app without an Entra tenant: it generates a signing key in memory, serves its public key on `127.0.0.1:3999` and prints dev values for the four `ENTRA_*` variables and a signed token (8 h) for the frontend. The API code is unchanged: the sign-in check verifies that token like any other, so there is no bypass. The key and the token die with the process.
+
+## v2.2
+
+### Every customer and invoice belongs to a user (#183, ADR-015):
+
+- Each customer and invoice has an `ownerId`: the `_id` of a local user record (new `users` collection, `models/userModel.js`, one record per Entra `oid`). It is required, cannot be changed once stored, and the API sets it from the signed-in user. An `ownerId` sent in a request body is ignored. Answers include it.
+- New `middlewares/userMiddleware.js`, mounted right after `authMiddleware` on `/api/v2` (so `/api/v2/tax` goes through it too): one atomic upsert finds or creates the user by `oid`, even when a new user's first requests arrive together. `authMiddleware` now sets `req.user = { oid }` and stays free of database access; `userMiddleware` then sets `req.user = { id, oid }`, where `id` is the local record's id.
+- Every customer and invoice query is limited to the owner. Another user's id answers 404 `Customer not found` or `Invoice not found`, the same as a missing one; a malformed id still answers 400.
+- Uniqueness is per user: a customer's phone number and an invoice's number are unique within one user's data. The indexes are now `{ ownerId, phoneNumber }` and `{ ownerId, invoiceNumber }` (the invoice one stays partial). `server.js` builds the user index too, before the API takes requests.
+- `npm run migrate:v2` and its tests check and build the per-owner index names `ownerId_1_phoneNumber_1` and `ownerId_1_invoiceNumber_1`.
+- `GET /` now answers `version: "v2.2"`.
+- Existing databases: until #186, a database created before Epic 3 shows no data to any user (its records have no owner) and keeps its old database-wide indexes (`phoneNumber_1`, `invoiceNumber_1`); #186 assigns the records to an owner and drops them.

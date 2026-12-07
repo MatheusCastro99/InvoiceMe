@@ -114,7 +114,7 @@ describe("customers", () => {
     expect((await customerOf(b)).phoneNumber).toBe("555.123.4567");
     expect((await customerOf(other)).phoneNumber).toBe("5559990000");
     expect(indexOf(result, "customers").status).toBe("blocked");
-    expect(await CustomerModel.collection.indexExists("phoneNumber_1")).toBe(false);
+    expect(await CustomerModel.collection.indexExists("ownerId_1_phoneNumber_1")).toBe(false);
     expect(exitCodeFor(result)).toBe(1);
   });
 });
@@ -196,7 +196,7 @@ describe("invoices: invoiceNumber", () => {
     expect(reasonsFor(result, clash)).toEqual([`invoiceNumber is the same as invoice ${clashWith._id} once trimmed`]);
     expect((await invoiceOf(clash)).invoiceNumber).toBe("INV-2 ");
     expect(indexOf(result, "invoices").status).toBe("blocked");
-    expect(await InvoiceModel.collection.indexExists("invoiceNumber_1")).toBe(false);
+    expect(await InvoiceModel.collection.indexExists("ownerId_1_invoiceNumber_1")).toBe(false);
     expect(exitCodeFor(result)).toBe(1);
   });
 });
@@ -423,8 +423,8 @@ describe("indexes", () => {
     expect(fixed.problems).toEqual([]);
     expect(indexOf(fixed, "customers").status).toBe("built");
     expect(indexOf(fixed, "invoices").status).toBe("built");
-    expect(await CustomerModel.collection.indexExists("phoneNumber_1")).toBe(true);
-    expect(await InvoiceModel.collection.indexExists("invoiceNumber_1")).toBe(true);
+    expect(await CustomerModel.collection.indexExists("ownerId_1_phoneNumber_1")).toBe(true);
+    expect(await InvoiceModel.collection.indexExists("ownerId_1_invoiceNumber_1")).toBe(true);
     expect(exitCodeFor(fixed)).toBe(0);
   });
 
@@ -466,7 +466,7 @@ describe("a dry run", () => {
     await insert([oldCustomer()], [oldInvoice()]);
     const clean = await migrate({ dryRun: true });
     expect(exitCodeFor(clean)).toBe(0);
-    expect(await CustomerModel.collection.indexExists("phoneNumber_1")).toBe(false);
+    expect(await CustomerModel.collection.indexExists("ownerId_1_phoneNumber_1")).toBe(false);
 
     await insert([oldCustomer({ phoneNumber: "555 123 4567" })], []);
     const blocked = await migrate({ dryRun: true });

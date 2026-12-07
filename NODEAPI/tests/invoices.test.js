@@ -1,14 +1,17 @@
 /**
  * Characterization tests: /api/v2/invoices (list, create, delete).
- * invoiceNumber is required and unique (#139); the unique index is built once for this file.
+ * invoiceNumber is required and unique within the user's invoices (#139, ADR-015); the unique index is built once for this file.
  * Money is integer cents and the server computes every figure (#140, ADR-012).
  */
 
 const mongoose = require("mongoose");
 const request = require("./setup/authedRequest");
+const plainRequest = require("supertest");
 const app = require("../app");
 const InvoiceModel = require("../models/invoiceModel");
 const { RESPONSE_MESSAGES } = require("../utils/constants");
+const { testUserId } = require("./setup/testUser");
+const { signTestToken } = require("./setup/tokenHelper");
 
 const validInvoice = (overrides = {}) => ({
   companyName: "Acme Plumbing",
@@ -34,12 +37,18 @@ const computedFigures = {
   finalPriceCents: 85800,
 };
 
-// A row as it is stored by the model (what the list tests insert)
-const storedInvoice = (overrides = {}) => ({ ...validInvoice(), ...computedFigures, ...overrides });
+// Every invoice belongs to the user in the test token (ADR-015); the setup file empties the users after each test
+let ownerId;
+beforeEach(async () => {
+  ownerId = await testUserId();
+});
+
+// A row as it is stored by the model (what the list tests insert), owned by the test token's user
+const storedInvoice = (overrides = {}) => ({ ...validInvoice(), ...computedFigures, ownerId, ...overrides });
 
 const unusedId = () => new mongoose.Types.ObjectId().toString();
 
-// The unique invoiceNumber index is built by server.js in production; build it once for this file
+// The unique ownerId + invoiceNumber index is built by server.js in production; build it once for this file
 beforeAll(() => InvoiceModel.init());
 
 describe("GET /api/v2/invoices", () => {
@@ -517,5 +526,92 @@ describe("DELETE /api/v2/invoices/:id", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.message).toBe(RESPONSE_MESSAGES.INVALID_ID);
+  });
+});
+
+// Each invoice belongs to one user (ADR-015): a second user signs in with a token of their own
+describe("invoice ownership (ADR-015)", () => {
+  const SECOND_OID = "00000000-0000-4000-8000-000000000002";
+  let otherOwnerId;
+  let mine;
+  let theirs;
+
+  const asSecondUser = async (method, path) =>
+    plainRequest(app)[method](path).set("Authorization", `Bearer ${await signTestToken({ oid: SECOND_OID })}`);
+
+  beforeEach(async () => {
+    otherOwnerId = await testUserId(SECOND_OID);
+    mine = await InvoiceModel.create(storedInvoice({ invoiceNumber: "MINE-1" }));
+    theirs = await InvoiceModel.create(storedInvoice({ invoiceNumber: "THEIRS-1", ownerId: otherOwnerId }));
+  });
+
+  it("lists only the caller's invoices", async () => {
+    const res = await request(app).get("/api/v2/invoices");
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(1);
+    expect(res.body.data.map((i) => i.invoiceNumber)).toEqual(["MINE-1"]);
+    expect(res.body.data[0].ownerId).toBe(ownerId.toString());
+
+    const theirRes = await asSecondUser("get", "/api/v2/invoices");
+    expect(theirRes.body.data.map((i) => i.invoiceNumber)).toEqual(["THEIRS-1"]);
+    expect(theirRes.body.count).toBe(1);
+  });
+
+  it("answers 404 when another user's invoice is deleted, and keeps it", async () => {
+    const res = await request(app).delete(`/api/v2/invoices/${theirs._id}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.INVOICE_NOT_FOUND);
+    const stored = await InvoiceModel.findById(theirs._id);
+    expect(stored).not.toBeNull();
+    expect(stored.ownerId.toString()).toBe(otherOwnerId.toString());
+  });
+
+  it("answers the same 404 for another user's invoice as for a missing one", async () => {
+    const missing = await request(app).delete(`/api/v2/invoices/${unusedId()}`);
+    const foreign = await request(app).delete(`/api/v2/invoices/${theirs._id}`);
+
+    expect(foreign.status).toBe(missing.status);
+    expect(foreign.body).toEqual(missing.body);
+  });
+
+  it("deletes the caller's own invoice and leaves the other user's", async () => {
+    const res = await request(app).delete(`/api/v2/invoices/${mine._id}`);
+
+    expect(res.status).toBe(200);
+    expect(await InvoiceModel.countDocuments()).toBe(1);
+    expect(await InvoiceModel.findById(theirs._id)).not.toBeNull();
+  });
+
+  it("accepts an invoice number another user already uses", async () => {
+    const res = await request(app)
+      .post("/api/v2/invoices")
+      .send(validInvoice({ invoiceNumber: "THEIRS-1" }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    expect(await InvoiceModel.countDocuments({ invoiceNumber: "THEIRS-1" })).toBe(2);
+  });
+
+  it("answers 409 for an invoice number the same user already uses", async () => {
+    const res = await request(app)
+      .post("/api/v2/invoices")
+      .send(validInvoice({ invoiceNumber: "MINE-1" }));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.DUPLICATE_RECORD);
+    expect(await InvoiceModel.countDocuments({ invoiceNumber: "MINE-1" })).toBe(1);
+  });
+
+  it("ignores an ownerId in the body of a create: the stored owner is the caller", async () => {
+    const res = await request(app)
+      .post("/api/v2/invoices")
+      .send(validInvoice({ invoiceNumber: "INV-OWN", ownerId: otherOwnerId.toString() }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    const stored = await InvoiceModel.findById(res.body.data._id);
+    expect(stored.ownerId.toString()).toBe(ownerId.toString());
   });
 });

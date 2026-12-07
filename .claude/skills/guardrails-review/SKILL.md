@@ -63,6 +63,7 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 ### Sign-in (ADR-014)
 - The API verifies the access token's signature, issuer, audience and expiry, and that it carries the API's scope (or app role). Decoding a token without verifying it, or skipping the audience or scope check, is a finding.
 - Every `/api/v2/` route is behind the token check, and a missing or failing token is answered with 401 through `errorMiddleware` (ADR-001).
+- Every `/api/v2/` route runs `userMiddleware` right after `authMiddleware` (`app.js` mounts both on `/api/v2` ahead of every router), and handlers take the owner from `req.user.id`, never `req.user.oid` or the body; an update never passes the request body to the model unfiltered.
 - The API holds no password, password hash or session store.
 - `FRONTEND/` holds no client secret, and no `VITE_` variable carries one.
 - Entra settings (authority, client ids, audience, scope) come from environment variables listed in the project's `.env.example` with no real value (ADR-007); the diff holds no real tenant id or client id.

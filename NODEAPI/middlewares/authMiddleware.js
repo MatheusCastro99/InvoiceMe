@@ -3,7 +3,8 @@
  * Requires a signed-in user on every request it guards (ADR-014).
  * Verifies the Microsoft Entra External ID access token in `Authorization: Bearer <token>`:
  * signature (RS256, keys from the tenant's JWKS), issuer, audience, expiry, the API's scope in `scp`,
- * and a non-empty `oid`. On success sets `req.user = { id: <oid> }`.
+ * and a non-empty `oid`. On success sets `req.user = { oid }`; userMiddleware then adds the local
+ * user's `id` (ADR-015). This middleware never touches the database.
  * Every refusal is a 401 with RESPONSE_MESSAGES.SIGN_IN_REQUIRED; a missing configuration or an
  * unreachable key set is a 500. No token, header or claim value goes into a message or a log.
  * Reads its configuration per request and fetches keys lazily, so loading it has no side effects.
@@ -76,7 +77,7 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     throw new UnauthorizedError(RESPONSE_MESSAGES.SIGN_IN_REQUIRED);
   }
 
-  req.user = { id: payload.oid };
+  req.user = { oid: payload.oid };
   next();
 });
 

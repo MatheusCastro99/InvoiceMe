@@ -4,9 +4,12 @@
 
 const mongoose = require("mongoose");
 const request = require("./setup/authedRequest");
+const plainRequest = require("supertest");
 const app = require("../app");
 const CustomerModel = require("../models/customerModel");
 const { RESPONSE_MESSAGES } = require("../utils/constants");
+const { testUserId } = require("./setup/testUser");
+const { signTestToken } = require("./setup/tokenHelper");
 
 const validCustomer = (overrides = {}) => ({
   companyName: "Acme Plumbing",
@@ -22,8 +25,14 @@ const validCustomer = (overrides = {}) => ({
 
 const unusedId = () => new mongoose.Types.ObjectId().toString();
 
-// The unique phoneNumber index is built by server.js in production; build it once for this file
+// The unique ownerId + phoneNumber index is built by server.js in production; build it once for this file
 beforeAll(() => CustomerModel.init());
+
+// Every customer belongs to the user in the test token (ADR-015); the setup file empties the users after each test
+let ownerId;
+beforeEach(async () => {
+  ownerId = await testUserId();
+});
 
 describe("GET /api/v2/customers", () => {
   describe("with 25 customers", () => {
@@ -34,6 +43,7 @@ describe("GET /api/v2/customers", () => {
           companyName: `Customer ${i + 1}`,
           phoneNumber: `555000${String(i).padStart(4, "0")}`,
           createdAt: new Date(base + i * 1000),
+          ownerId,
         }))
       );
     });
@@ -108,9 +118,9 @@ describe("GET /api/v2/customers", () => {
   describe("ordering", () => {
     beforeEach(async () => {
       await CustomerModel.insertMany([
-        { companyName: "Middle", phoneNumber: "5550000002", createdAt: new Date("2026-01-02T00:00:00Z") },
-        { companyName: "Oldest", phoneNumber: "5550000001", createdAt: new Date("2026-01-01T00:00:00Z") },
-        { companyName: "Newest", phoneNumber: "5550000003", createdAt: new Date("2026-01-03T00:00:00Z") },
+        { companyName: "Middle", phoneNumber: "5550000002", ownerId, createdAt: new Date("2026-01-02T00:00:00Z") },
+        { companyName: "Oldest", phoneNumber: "5550000001", ownerId, createdAt: new Date("2026-01-01T00:00:00Z") },
+        { companyName: "Newest", phoneNumber: "5550000003", ownerId, createdAt: new Date("2026-01-03T00:00:00Z") },
       ]);
     });
 
@@ -134,7 +144,7 @@ describe("GET /api/v2/customers/:id", () => {
   let customer;
 
   beforeEach(async () => {
-    customer = await CustomerModel.create(validCustomer());
+    customer = await CustomerModel.create({ ...validCustomer(), ownerId });
   });
 
   it("answers the customer", async () => {
@@ -222,7 +232,7 @@ describe("POST /api/v2/customers", () => {
 
   describe("with a customer already stored", () => {
     beforeEach(async () => {
-      await CustomerModel.create(validCustomer());
+      await CustomerModel.create({ ...validCustomer(), ownerId });
     });
 
     it("answers 409 for a duplicate phone number", async () => {
@@ -253,7 +263,7 @@ describe("POST /api/v2/customers", () => {
 
     it("the database refuses a duplicate phone number even without the controller's check", async () => {
       await expect(
-        CustomerModel.create(validCustomer({ companyName: "Another Co" }))
+        CustomerModel.create({ ...validCustomer({ companyName: "Another Co" }), ownerId })
       ).rejects.toMatchObject({ code: 11000 });
     });
 
@@ -322,10 +332,11 @@ describe("PUT /api/v2/customers/:id", () => {
   let other;
 
   beforeEach(async () => {
-    customer = await CustomerModel.create(validCustomer());
-    other = await CustomerModel.create(
-      validCustomer({ companyName: "Other Co", phoneNumber: "5559876543" })
-    );
+    customer = await CustomerModel.create({ ...validCustomer(), ownerId });
+    other = await CustomerModel.create({
+      ...validCustomer({ companyName: "Other Co", phoneNumber: "5559876543" }),
+      ownerId,
+    });
   });
 
   it("updates the customer and answers the new document", async () => {
@@ -429,7 +440,7 @@ describe("DELETE /api/v2/customers/:id", () => {
   let customer;
 
   beforeEach(async () => {
-    customer = await CustomerModel.create(validCustomer());
+    customer = await CustomerModel.create({ ...validCustomer(), ownerId });
   });
 
   it("deletes the customer and answers it", async () => {
@@ -454,5 +465,168 @@ describe("DELETE /api/v2/customers/:id", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.message).toBe(RESPONSE_MESSAGES.INVALID_ID);
+  });
+});
+
+// Each customer belongs to one user (ADR-015): a second user signs in with a token of their own
+describe("customer ownership (ADR-015)", () => {
+  const SECOND_OID = "00000000-0000-4000-8000-000000000002";
+  let otherOwnerId;
+  let mine;
+  let theirs;
+
+  // A request as the second user (the body is optional)
+  const asSecondUser = async (method, path, body) => {
+    const token = await signTestToken({ oid: SECOND_OID });
+    const req = plainRequest(app)[method](path).set("Authorization", `Bearer ${token}`);
+    return body ? req.send(body) : req;
+  };
+
+  beforeEach(async () => {
+    otherOwnerId = await testUserId(SECOND_OID);
+    mine = await CustomerModel.create({ ...validCustomer(), ownerId });
+    theirs = await CustomerModel.create({
+      ...validCustomer({ companyName: "Their Co", phoneNumber: "5559998888" }),
+      ownerId: otherOwnerId,
+    });
+  });
+
+  const expectTheirsUntouched = async () => {
+    const stored = await CustomerModel.findById(theirs._id);
+    expect(stored).not.toBeNull();
+    expect(stored.companyName).toBe("Their Co");
+    expect(stored.ownerId.toString()).toBe(otherOwnerId.toString());
+  };
+
+  it("lists only the caller's customers and counts only theirs", async () => {
+    const res = await request(app).get("/api/v2/customers");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((c) => c.companyName)).toEqual(["Acme Plumbing"]);
+    expect(res.body.pagination).toEqual({ page: 1, limit: 20, total: 1, pages: 1 });
+
+    const theirRes = await asSecondUser("get", "/api/v2/customers");
+    expect(theirRes.body.data.map((c) => c.companyName)).toEqual(["Their Co"]);
+    expect(theirRes.body.pagination.total).toBe(1);
+  });
+
+  it("answers the owner's id in the stored field", async () => {
+    const res = await request(app).get(`/api/v2/customers/${mine._id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+  });
+
+  it("answers 404 when another user's customer is read", async () => {
+    const res = await request(app).get(`/api/v2/customers/${theirs._id}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.CUSTOMER_NOT_FOUND);
+    expect(res.body.data).toBeUndefined();
+  });
+
+  it("answers 404 when another user's customer is updated, and changes nothing", async () => {
+    const res = await request(app)
+      .put(`/api/v2/customers/${theirs._id}`)
+      .send(validCustomer({ companyName: "Taken Over", phoneNumber: "5550001111" }));
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.CUSTOMER_NOT_FOUND);
+    await expectTheirsUntouched();
+  });
+
+  it("answers 404 when another user's customer is deleted, and keeps it", async () => {
+    const res = await request(app).delete(`/api/v2/customers/${theirs._id}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.CUSTOMER_NOT_FOUND);
+    await expectTheirsUntouched();
+  });
+
+  it("answers the same 404 for another user's customer as for a missing one", async () => {
+    const missing = await request(app).get(`/api/v2/customers/${unusedId()}`);
+    const foreign = await request(app).get(`/api/v2/customers/${theirs._id}`);
+
+    expect(foreign.status).toBe(missing.status);
+    expect(foreign.body).toEqual(missing.body);
+  });
+
+  it("answers 400 for a malformed id, as before", async () => {
+    const res = await request(app).get("/api/v2/customers/not-an-id");
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.INVALID_ID);
+  });
+
+  it("accepts a phone number another user already uses", async () => {
+    const res = await request(app)
+      .post("/api/v2/customers")
+      .send(validCustomer({ companyName: "Same Number", phoneNumber: "5559998888" }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    expect(await CustomerModel.countDocuments({ phoneNumber: "5559998888" })).toBe(2);
+  });
+
+  it("answers 409 when the second user repeats a number of their own", async () => {
+    const res = await asSecondUser("post", "/api/v2/customers", validCustomer({ phoneNumber: "5559998888" }));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.DUPLICATE_CUSTOMER);
+  });
+
+  it("lets the same user change a customer to a number only another user has", async () => {
+    const res = await request(app)
+      .put(`/api/v2/customers/${mine._id}`)
+      .send(validCustomer({ phoneNumber: "5559998888" }));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.phoneNumber).toBe("5559998888");
+  });
+
+  it("the database refuses a duplicate phone number within one user, and accepts it across users", async () => {
+    await expect(
+      CustomerModel.create({ ...validCustomer({ companyName: "Dup" }), ownerId })
+    ).rejects.toMatchObject({ code: 11000 });
+    await expect(
+      CustomerModel.create({ ...validCustomer({ companyName: "Cross" }), ownerId: otherOwnerId })
+    ).resolves.toBeDefined();
+  });
+
+  it("ignores an ownerId in the body of a create: the stored owner is the caller", async () => {
+    const res = await request(app)
+      .post("/api/v2/customers")
+      .send(validCustomer({ phoneNumber: "5550002222", ownerId: otherOwnerId.toString() }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    const stored = await CustomerModel.findById(res.body.data._id);
+    expect(stored.ownerId.toString()).toBe(ownerId.toString());
+  });
+
+  it("leaves the owner unchanged when an update body carries an ownerId", async () => {
+    const res = await request(app)
+      .put(`/api/v2/customers/${mine._id}`)
+      .send(validCustomer({ companyName: "Renamed", ownerId: otherOwnerId.toString() }));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.companyName).toBe("Renamed");
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    const stored = await CustomerModel.findById(mine._id);
+    expect(stored.ownerId.toString()).toBe(ownerId.toString());
+  });
+
+  it("ignores update operators in the body: a $rename can't move a value into ownerId", async () => {
+    // No companyEmail in the body, so the stored one is what $rename would move
+    const { companyEmail, ...body } = validCustomer({ companyName: "Renamed" });
+    const res = await request(app)
+      .put(`/api/v2/customers/${mine._id}`)
+      .send({ ...body, $rename: { companyEmail: "ownerId" } });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.ownerId).toBe(ownerId.toString());
+    const raw = await CustomerModel.collection.findOne({ _id: mine._id });
+    expect(raw.ownerId.toString()).toBe(ownerId.toString());
+    expect(await CustomerModel.countDocuments({ ownerId })).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,6 @@
 # Architecture Design
 
-Last updated: 2026-11-20
+Last updated: 2026-12-07
 
 ## Structure
 
@@ -74,8 +74,8 @@ One file per route.
 
 ### NODEAPI/
 Express API (CommonJS) over MongoDB with Mongoose.
-- server.js: loads `.env`, connects to MongoDB, builds the customer and invoice unique indexes (it exits if it cannot), then listens (port 3000 by default)
-- app.js: builds the Express app, CORS, the sign-in check on `/api/v2/`, routes, the 404 handler and the error handler; it has no side effects, so it loads without a database or a network call
+- server.js: loads `.env`, connects to MongoDB, builds the user, customer and invoice unique indexes (it exits if it cannot), then listens (port 3000 by default)
+- app.js: builds the Express app, CORS, the sign-in check and the user step on `/api/v2/`, routes, the 404 handler and the error handler; it has no side effects, so it loads without a database or a network call
 - .env.example: the environment variables to copy into `.env`, including the four `ENTRA_*` sign-in variables (ADR-014)
 - scripts/v2Migration.js: the one-off data migration to the v2 shapes (`npm run migrate:v2`, `--dry-run` first); it reads and writes the raw collections, is run by hand and is never loaded by `app.js` or `server.js`
 - scripts/devAuth.js: the local dev signer (`npm run dev:auth`, #172): a throwaway signing key and JWKS on 127.0.0.1 plus a signed token, so the unchanged sign-in check works with no Entra tenant; run by hand and never loaded by `app.js` or `server.js`
@@ -88,11 +88,13 @@ One router per resource under `/api/v2/`: customerRoute.js, invoiceRoute.js, tax
 One controller per router: customerController.js, invoiceController.js, taxController.js.
 
 ### NODEAPI/models/
-- customerModel.js: the Customer collection
-- invoiceModel.js: the Invoice collection; an invoice stores a copy of the customer's fields, not a reference to the customer, and its money as integer cents with `lineItems`
+- userModel.js: the User collection, one record per Entra `oid` (ADR-015)
+- customerModel.js: the Customer collection; `ownerId` (the User it belongs to), and the phone number is unique per owner
+- invoiceModel.js: the Invoice collection; `ownerId`, and the invoice number is unique per owner; an invoice stores a copy of the customer's fields, not a reference to the customer, and its money as integer cents with `lineItems`
 
 ### NODEAPI/middlewares/
-- authMiddleware.js: on every `/api/v2/` request, verifies the Entra access token (signature, issuer, audience, expiry, scope, `oid`) and sets `req.user.id`; answers 401 `Sign-in required`, or 500 when its configuration or the key set is unavailable (ADR-014)
+- authMiddleware.js: on every `/api/v2/` request, verifies the Entra access token (signature, issuer, audience, expiry, scope, `oid`) and sets `req.user.oid`; answers 401 `Sign-in required`, or 500 when its configuration or the key set is unavailable (ADR-014)
+- userMiddleware.js: right after `authMiddleware` on every `/api/v2/` request, finds or creates the user record for `req.user.oid` in one atomic upsert and sets `req.user = { id, oid }`, where `id` is the local user's id, the only value controllers use as `ownerId` (ADR-015)
 - validationMiddleware.js: runs the validators on a request body before the controller
 - errorMiddleware.js: turns any error into the JSON error response
 
@@ -107,7 +109,7 @@ One controller per router: customerController.js, invoiceController.js, taxContr
 ```mermaid
 flowchart LR
     A["FRONTEND<br/>React SPA (Vite)"] -- "axios, JSON over HTTP" --> B["NODEAPI<br/>Express API /api/v2"]
-    B -- "Mongoose" --> C[("MongoDB<br/>Customer, Invoice")]
+    B -- "Mongoose" --> C[("MongoDB<br/>User, Customer, Invoice")]
     A -- "@react-pdf/renderer" --> D["PDF file<br/>in the browser"]
     A -- "MSAL: sign-in" --> E["Microsoft Entra<br/>External ID"]
     B -- "jose: token check<br/>against Entra's keys" --> E

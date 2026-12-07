@@ -11,6 +11,7 @@ const CustomerModel = require("../models/customerModel");
 const InvoiceModel = require("../models/invoiceModel");
 const { RESPONSE_MESSAGES } = require("../utils/constants");
 const { signTestToken } = require("./setup/tokenHelper");
+const { testUserId } = require("./setup/testUser");
 
 const validCustomer = {
   companyName: "Acme Plumbing",
@@ -99,7 +100,7 @@ describe("every /api/v2/ route without a token", () => {
   });
 
   it("changes nothing: a stored customer is neither updated nor deleted", async () => {
-    const customer = await CustomerModel.create(validCustomer);
+    const customer = await CustomerModel.create({ ...validCustomer, ownerId: await testUserId() });
 
     await send("put", `/api/v2/customers/${customer.id}`, { ...validCustomer, companyName: "Changed" });
     await send("delete", `/api/v2/customers/${customer.id}`);
@@ -112,6 +113,7 @@ describe("every /api/v2/ route without a token", () => {
   it("changes nothing: a stored invoice is not deleted", async () => {
     const invoice = await InvoiceModel.create({
       ...validInvoice,
+      ownerId: await testUserId(),
       lineItems: [{ description: "Water heater", quantity: 1, unitPriceCents: 80000, lineTotalCents: 80000 }],
       subtotalCents: 80000,
       taxRate: 7.25,
