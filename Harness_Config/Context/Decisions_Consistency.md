@@ -218,7 +218,7 @@ Options considered (as put to the owner on 2026-12-07; the chosen one is marked)
 Rules:
 - `users` has one record per `oid`, unique on `oid`. A step right after `authMiddleware` finds or creates it from the verified token and sets `req.user.id` to the local user's id; the `oid` stays available beside it.
 - `ownerId` is set from `req.user.id` only, never from the request body, and never changed.
-- Every customer and invoice query, counts, duplicate checks and pagination included, is filtered by `ownerId`.
+- In the API, every customer and invoice query, counts, duplicate checks and pagination included, is filtered by `ownerId`.
 - Another user's record answers 404 with the missing-record message (`CUSTOMER_NOT_FOUND`, `INVOICE_NOT_FOUND`) through `errorMiddleware` (ADR-001, ADR-005).
 - A customer's phone number and an invoice number are unique within one owner's data: compound unique indexes on `ownerId` and the field. A duplicate within one owner answers 409.
 - The business profile is its own collection, one document per user, unique on the user's id, read and saved only by that user.

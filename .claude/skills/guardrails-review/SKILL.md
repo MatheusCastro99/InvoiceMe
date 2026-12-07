@@ -69,7 +69,7 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 - Tests make no network call to Entra: they sign their tokens with a local test key.
 
 ### Data ownership (ADR-015)
-- Every customer, invoice and profile query is filtered by the signed-in user's id, counts, duplicate checks and pagination included. A `find({})`, or a `findById`/`findByIdAndUpdate`/`findByIdAndDelete` by id alone, on these models is a finding.
+- In the API (every request handler, not the tests or the migration script), every customer, invoice and profile query is filtered by the signed-in user's id, counts, duplicate checks and pagination included. A `find({})`, or a `findById`/`findByIdAndUpdate`/`findByIdAndDelete` by id alone, on these models is a finding.
 - The owner is set from `req.user.id` and never from the request body, and an update can't change it.
 - The user record is found or created from the verified token's `oid`, never from a request field.
 - Another user's record answers 404 with the missing-record message (`CUSTOMER_NOT_FOUND`, `INVOICE_NOT_FOUND`) through `errorMiddleware`; a 403, or a message that differs from a missing record's, is a finding.
