@@ -4,7 +4,7 @@
  * API v1.0+
  */
 
-const { RESPONSE_MESSAGES, STATE_TAX_RATES } = require("./constants");
+const { RESPONSE_MESSAGES, STATE_TAX_RATES, PAYMENT_METHODS } = require("./constants");
 
 const VALIDATION_PATTERNS = {
   phoneNumber: /^(\d{10}|\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4}))$/,
@@ -118,6 +118,59 @@ const validateCustomerData = (data) => {
   };
 };
 
+// A user's business profile (v2.4). Business name and phone are required; the rest is optional.
+// Each shared field follows the customer's rule; an optional text field must be a string when it is given.
+// Payment methods are a list of distinct labels from PAYMENT_METHODS (a missing list is the empty one).
+const validateBusinessData = (data) => {
+  const errors = [];
+
+  if (!data.businessName) {
+    errors.push("Business name is required");
+  } else if (!validateCompanyName(data.businessName)) {
+    errors.push("Invalid business name format");
+  }
+
+  if (!data.phoneNumber) {
+    errors.push("Phone number is required");
+  } else if (!validatePhoneNumber(data.phoneNumber)) {
+    errors.push("Invalid phone number format");
+  }
+
+  if (data.email && !validateEmail(data.email)) {
+    errors.push("Invalid email format");
+  }
+
+  if (data.zipAddress && (typeof data.zipAddress !== "string" || !validateZipCode(data.zipAddress))) {
+    errors.push("Invalid zip code format");
+  }
+
+  if (data.stateAddress && (typeof data.stateAddress !== "string" || !validateState(data.stateAddress))) {
+    errors.push("Invalid state abbreviation (use 2-letter code)");
+  }
+
+  if (
+    (data.streetAddress && typeof data.streetAddress !== "string") ||
+    (data.cityAddress && typeof data.cityAddress !== "string")
+  ) {
+    errors.push("Address fields must be text");
+  }
+
+  const methods = data.paymentMethods;
+  if (
+    methods !== undefined &&
+    (!Array.isArray(methods) ||
+      methods.some((method) => !PAYMENT_METHODS.includes(method)) ||
+      new Set(methods).size !== methods.length)
+  ) {
+    errors.push("Invalid payment methods");
+  }
+
+  return {
+    isValid: errors.length === 0,
+    errors,
+  };
+};
+
 // An id as the API sends it: a string of exactly 24 hex characters. Arrays, objects and 12-character strings are refused.
 const isValidObjectId = (value) => typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
 
@@ -211,6 +264,7 @@ module.exports = {
   isKnownState,
   isValidObjectId,
   validateCustomerData,
+  validateBusinessData,
   validateInvoiceData,
   validateInvoiceQuery,
   VALIDATION_PATTERNS,

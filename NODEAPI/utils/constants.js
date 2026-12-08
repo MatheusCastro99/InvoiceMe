@@ -57,6 +57,18 @@ const STATE_TAX_RATES = {
   WY: 4,
 };
 
+// The payment methods a business can list on its invoices, in the order the screen and the PDF show them (v2.4)
+const PAYMENT_METHODS = [
+  "Cash",
+  "Check",
+  "Credit card",
+  "Debit card",
+  "Bank transfer",
+  "Zelle",
+  "Venmo",
+  "PayPal",
+];
+
 // API Response Messages
 const RESPONSE_MESSAGES = {
   // Success Messages
@@ -65,6 +77,7 @@ const RESPONSE_MESSAGES = {
   CUSTOMER_DELETED: "Customer deleted successfully",
   INVOICE_CREATED: "Invoice created successfully",
   INVOICE_DELETED: "Invoice deleted successfully",
+  BUSINESS_SAVED: "Business details saved.",
 
   // Error Messages
   CUSTOMER_NOT_FOUND: "Customer not found",
@@ -104,6 +117,7 @@ const PAGINATION = {
 
 module.exports = {
   STATE_TAX_RATES,
+  PAYMENT_METHODS,
   RESPONSE_MESSAGES,
   PAGINATION,
 };
