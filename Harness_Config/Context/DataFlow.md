@@ -46,7 +46,7 @@ flowchart TD
     I -- "no" --> I1["errorMiddleware<br/>400 with the list of errors"]
     I -- "yes" --> J[("updateBusiness<br/>one upsert by ownerId,<br/>then businessPromptDoneAt set once")]
     H --> K[("skipBusinessPrompt<br/>businessPromptDoneAt set once")]
-    J --> L["BusinessProvider.jsx<br/>replaces its state from the answer;<br/>the nav link follows"]
+    J --> L["BusinessProvider.jsx<br/>replaces its state from the answer;<br/>the nav link and the PDF follow"]
     K --> L
     I1 --> M["BusinessPage.jsx<br/>toast with the API's message"]
     L --> N["a first sign-in goes to Home;<br/>an edit stays and toasts 'Business details saved.'"]
@@ -55,6 +55,7 @@ flowchart TD
 Notes:
 - "Once" lives on the user record (`businessPromptDoneAt`), so it holds across browsers and devices; within one app load the redirect fires at most once, so the Home icon is never a trap.
 - A user with no profile gets `profile: null` with a 200, not a 404.
+- The PDF prints the profile as it is when the PDF is made (`PdfPage.jsx` and `TableInvoice.jsx` read it from `useBusiness` and pass it to `PdfDocument.jsx` as `business`); invoices keep no copy of it. With no profile the PDF has no business block and no payment-methods lines.
 - The client's checks mirror `validateBusinessData` exactly (ADR-003). Every query on the profile is by `ownerId: req.user.id`; the body's `ownerId` is ignored.
 
 ## Save an invoice

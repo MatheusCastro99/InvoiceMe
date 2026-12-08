@@ -59,7 +59,7 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 - .env.example: the `VITE_` variables to copy into `.env.local`: the API base URL and the `VITE_ENTRA_*` sign-in settings, with placeholders (ADR-007, ADR-014)
 
 ### FRONTEND/src/context/
-- BusinessProvider.jsx: reads the signed-in user's business profile once, after sign-in, and holds it for the whole app (`profile`, `showWelcome`, `save`, `skip`); a save or a skip replaces its state from the API's answer, so the navigation link follows
+- BusinessProvider.jsx: reads the signed-in user's business profile once, after sign-in, and holds it for the whole app (`profile`, `showWelcome`, `save`, `skip`); a save or a skip replaces its state from the API's answer, so the navigation link and the PDF follow
 - useBusiness.js: the context object and the `useBusiness` hook
 
 ### FRONTEND/src/pages/
@@ -75,7 +75,7 @@ One file per route.
 
 ### FRONTEND/src/components/
 - RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
-- PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`
+- PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
 - Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details
 - TableCustomer.jsx, TableInvoice.jsx, TableDescription.jsx: the customer, invoice and line-item tables
 

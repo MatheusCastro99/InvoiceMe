@@ -9,11 +9,13 @@ import { toast } from "react-toastify";
 import { Link } from "react-router-dom";
 import API_ENDPOINTS from "../config/apiConfig";
 import { formatCents } from "../utils/money";
+import { useBusiness } from "../context/useBusiness";
 
 const styles = tableDataStyle;
 
 const PdfPage = () => {
     const location = useLocation();
+    const { profile: business } = useBusiness();
     const [newCustomer, setNewCustomer] = useState();
     const rawState = location.state || {};
     const customerInfo = rawState.customerInfo;
@@ -128,6 +130,7 @@ const PdfPage = () => {
         finalPriceCents = {finalPriceCents}
         dateOfService = {dateOfService}
         invoiceNumber = {invoiceNumber}
+        business = {business}
         handleTableData = {handleTableData()}/>)
         .toBlob()
         .then((blob) => saveAs(blob, `#${invoiceNumber} - ${customerInfo?.companyName || companyName}`));
@@ -172,6 +175,7 @@ const PdfPage = () => {
                     finalPriceCents = {finalPriceCents}
                     dateOfService = {dateOfService}
                     invoiceNumber = {invoiceNumber}
+                    business = {business}
                     handleTableData = {handleTableData()}/>
             </PDFViewer>
         </div>

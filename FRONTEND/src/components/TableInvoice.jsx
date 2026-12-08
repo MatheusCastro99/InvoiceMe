@@ -19,9 +19,10 @@ const Collapsible = CollapsibleImport && (CollapsibleImport.default || Collapsib
 import { useState } from "react";
 import { formatDateOfService, monthOfService } from "../utils/date";
 import { formatCents } from "../utils/money";
+import { useBusiness } from "../context/useBusiness";
 
 const TableInvoice = ({ invoices, getInvoices, customers}) => {
-    
+  const { profile: business } = useBusiness();
   const [delCheckBox, setDelCheckBox] = useState(true);
   const calendarDiv = document.getElementById('calBox');
   const [month, setMonth] = useState();
@@ -47,6 +48,7 @@ const TableInvoice = ({ invoices, getInvoices, customers}) => {
         finalPriceCents = {invoice.finalPriceCents}
         dateOfService = {invoice.dateOfService}
         invoiceNumber = {invoice.invoiceNumber}
+        business = {business}
         handleTableData = {handleTableData(invoice.lineItems)}/>)
         .toBlob()
         .then((blob) => saveAs(blob, `#${invoice.invoiceNumber} - ${invoice.customerInfo?.companyName || invoice.companyName}`));

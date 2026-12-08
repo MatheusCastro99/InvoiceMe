@@ -4,6 +4,21 @@ import Logo from "../assets/InvoiceMeLogo.PNG"
 import { formatPhoneNumber } from "../utils/phone";
 import { formatDateOfService } from "../utils/date";
 import { formatCents } from "../utils/money";
+import { PAYMENT_METHODS } from "../utils/business";
+
+// The header's business lines, each left out when it has nothing to show: the address from the
+// street, city and "state ZIP" that are filled in, and the phone and email as the contact
+const businessLines = (business) => {
+  const address = [
+    business.streetAddress,
+    business.cityAddress,
+    [business.stateAddress, business.zipAddress].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const contact = [formatPhoneNumber(business.phoneNumber), business.email].filter(Boolean).join(" | ");
+  return { address, contact };
+};
 
 const MyDocument = (info) => {
     const customerInfo = info.customerInfo;
@@ -22,17 +37,23 @@ const MyDocument = (info) => {
     const {dateOfService} = info;
     const {invoiceNumber} = info;
     const handlaTableData = info.handleTableData;
+    // The user's business profile, or null: with none, the business block and the payment lines are left out
+    const business = info.business || null;
+    const { address, contact } = business ? businessLines(business) : {};
+    const paymentMethods = business ? PAYMENT_METHODS.filter((method) => business.paymentMethods?.includes(method)) : [];
 
     return (
             <Document title={`#${invoiceNumber} / ${customerInfo?.companyName||companyName}`}>
                 <Page size="a4" style={pageBox.page}>
             <View style={headerBox.header}>
                 <Image style={headerBox.logo} src= {Logo}/>
-                <View style={headerBox.titleAddressBox}>
-                    <Text>Your Company Name</Text>
-                    <Text style={headerBox.addressNumber}>Address Information goes Here</Text>
-                    <Text style={headerBox.addressNumber}>Contact Information</Text>
-                </View>
+                {business && (
+                    <View style={headerBox.titleAddressBox}>
+                        <Text>{business.businessName}</Text>
+                        {address !== "" && <Text style={headerBox.addressNumber}>{address}</Text>}
+                        {contact !== "" && <Text style={headerBox.addressNumber}>{contact}</Text>}
+                    </View>
+                )}
                 <View style={headerBox.dateInvoiceBox}>
                     <Text style={headerBox.dateInvoice}>{formatDateOfService(dateOfService)}</Text>
                     <Text style={headerBox.dateInvoice}>Invoice #{invoiceNumber}</Text>
@@ -81,8 +102,12 @@ const MyDocument = (info) => {
                 </View>
             </View>
             <View>
-                <Text style={footerBox.sentence}>Payment Methods Accepted:</Text>
-                <Text style={footerBox.kenTech}>Cash, Check, Credit Card</Text>
+                {paymentMethods.length > 0 && (
+                    <>
+                        <Text style={footerBox.sentence}>Payment Methods Accepted:</Text>
+                        <Text style={footerBox.kenTech}>{paymentMethods.join(", ")}</Text>
+                    </>
+                )}
                 <Text style={footerBox.sentence}>THANK YOU FOR YOUR BUSINESS!</Text>
             </View>
         </Page>
