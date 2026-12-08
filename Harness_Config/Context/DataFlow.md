@@ -38,27 +38,30 @@ flowchart TD
     A["InvoicePage.jsx<br/>the user picks a customer and enters line items or a subtotal in dollars;<br/>the state comes from the customer's address"] --> T["InvoicePage.jsx, axios.post<br/>tax/rate, then tax/calculate with subtotalCents,<br/>only while every row is valid"]
     T --> T1["taxController.js<br/>rate from STATE_TAX_RATES, tax and final price in cents"]
     T1 --> A2["InvoicePage.jsx<br/>Generate PDF: navigates to /pdfPage<br/>with the invoice in router state"]
-    A2 --> B{"PdfPage.jsx, saveInvoice<br/>are company, date and final price set?"}
+    A2 --> B{"PdfPage.jsx, saveInvoice<br/>are the customer (with its _id), date and final price set?"}
     B -- "no" --> B1["PdfPage.jsx<br/>toast: fill out all input"]
     B -- "yes" --> C["axios.post<br/>API_ENDPOINTS.INVOICES.CREATE"]
     C --> D["invoiceRoute.js<br/>POST /api/v2/invoices"]
     C -- "no answer" --> C1["PdfPage.jsx<br/>toast with the axios error message"]
     D --> E{"validateInvoiceInput<br/>utils/validators.js"}
     E -- "no" --> E1["errorMiddleware<br/>400 with the list of errors"]
-    E -- "yes" --> F["postInvoice"]
-    F --> G[("InvoiceModel.create<br/>MongoDB")]
+    E -- "yes" --> F["postInvoice<br/>CustomerModel.exists by customerId and owner"]
+    F -- "not the user's customer" --> F1["errorMiddleware<br/>404 Customer not found"]
+    F -- "found" --> G[("InvoiceModel.create<br/>MongoDB")]
     G -- "fails" --> G1["errorMiddleware<br/>400 (invalid value), 409 (duplicate key)<br/>or 500 with a generic message"]
     G -- "succeeds" --> H["postInvoice<br/>201 with the new invoice"]
     E1 --> I["PdfPage.jsx<br/>toast with the API's message"]
+    F1 --> I
     G1 --> I
     H --> K["PdfPage.jsx<br/>success toast"]
     B -. "Edit Invoice" .-> A3["InvoicePage.jsx<br/>opens filled in from the invoice in router state"]
 ```
 
 Notes:
-- The server computes every stored figure (ADR-004, ADR-012): `postInvoice` takes the tax rate from the invoice's state, each line total, the subtotal, the tax and the final price, all in integer cents, and ignores any such figure the client sends. The page sends the lines (`description`, `quantity`, `unitPriceCents`) and the customer's copy, and only derives the line totals and the subtotal it displays.
+- The server computes every stored figure (ADR-004, ADR-012): `postInvoice` takes the tax rate from the invoice's state, each line total, the subtotal, the tax and the final price, all in integer cents, and ignores any such figure the client sends. The page sends the lines (`description`, `quantity`, `unitPriceCents`), the customer's `_id` as `customerId` and the customer's copy, and only derives the line totals and the subtotal it displays.
 - The date of service travels as `YYYY-MM-DD` (ADR-013). `InvoicePage.jsx` enters it with a date picker and checks it with `isValidDateOfService` (`utils/date.js`, the server's rule); the invoice table and the PDF show it as `MM/DD/YYYY` by cutting the string. The server stores it as a date at UTC midnight and sends it back as `YYYY-MM-DD`.
 - The invoice number is required and unique among the user's own invoices (exact match after trimming). `InvoicePage.jsx` blocks a blank number and one already in the loaded list (except the number the form was opened with from "Edit Invoice", which it does not flag), and only warns about a gap or a lower number; the server's unique index is the guard when two saves race, and its 409 reaches the toast on `PdfPage.jsx`.
-- The invoice stores a copy of the customer's name, phone, email and address at the time it is saved. A later change to the customer does not change the invoice.
+- The invoice stores a copy of the customer's name, phone, email and address at the time it is saved, and the customer's id as `customerId`. A later change to the customer does not change the invoice. The id is used only to find a customer's invoices (ADR-008): the server requires it, answers 404 when it is not one of the user's customers, and `PdfPage.jsx` refuses to save without the picked customer's `_id`.
+- A customer's profile (`ProfilePage.jsx`) lists that customer's invoices with `GET /api/v2/invoices?customerId=<id>` (`API_ENDPOINTS.INVOICES.BY_CUSTOMER`), not by matching the company name, so a renamed customer keeps them. `TableInvoice.jsx` shows every invoice the profile gives it. Invoices saved before #184 have no id and show only on the home page until #186.
 - "Edit Invoice" on `PdfPage.jsx` returns to `/invoice` with the invoice it received in router state, whether it came from `InvoicePage.jsx` (after a failed save, say) or from a stored invoice in an invoice list (`TableInvoice.jsx`). Both invoice lists (the home page's and a customer's profile) carry the customer's fields as the invoice stored them, with no id; only an invoice coming from `InvoicePage.jsx` carries `customerInfo` with its `_id`. Both lists carry the invoice number and line items. `InvoicePage.jsx` fills the form from it, selects the customer by `_id` or, without one, by the one customer whose phone digits match, then loads that customer's current record and asks the server for the rate and the total again; the carried number is not flagged as a duplicate of itself (saving that copy is still refused by the server's unique index). Nothing stored is changed: a stored invoice only starts a new one.
 - Downloading the PDF (`saveFile` in `PdfPage.jsx`) happens in the browser with `@react-pdf/renderer` and does not call the API.

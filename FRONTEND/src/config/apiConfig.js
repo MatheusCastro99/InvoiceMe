@@ -27,6 +27,8 @@ export const API_ENDPOINTS = {
     LIST: `${API_BASE_URL}/api/${API_VERSION}/invoices`,
     CREATE: `${API_BASE_URL}/api/${API_VERSION}/invoices`,
     DELETE: (id) => `${API_BASE_URL}/api/${API_VERSION}/invoices/${id}`,
+    // One customer's invoices (a customer's profile lists them by id)
+    BY_CUSTOMER: (id) => `${API_BASE_URL}/api/${API_VERSION}/invoices?customerId=${encodeURIComponent(id)}`,
   },
 
   // Tax Endpoints
