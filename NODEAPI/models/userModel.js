@@ -15,6 +15,13 @@ const userSchema = mongoose.Schema(
       required: true,
       unique: true,
     },
+
+    // When the user saved their business profile or skipped the first-sign-in prompt (v2.4). Set by the
+    // business controller, once; unset means the welcome screen is still due.
+    businessPromptDoneAt: {
+      type: Date,
+      required: false,
+    },
   },
   {
     timestamps: true,

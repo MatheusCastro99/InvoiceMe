@@ -9,11 +9,14 @@ import { toast } from "react-toastify";
 import { Link } from "react-router-dom";
 import API_ENDPOINTS from "../config/apiConfig";
 import { formatCents } from "../utils/money";
+import { useBusiness } from "../context/useBusiness";
 
 const styles = tableDataStyle;
 
 const PdfPage = () => {
     const location = useLocation();
+    const { profile: business, status: businessStatus } = useBusiness();
+    const businessFailed = businessStatus === "error";
     const [newCustomer, setNewCustomer] = useState();
     const rawState = location.state || {};
     const customerInfo = rawState.customerInfo;
@@ -111,6 +114,11 @@ const PdfPage = () => {
     }
 
     const saveFile = () => {
+      // A PDF made while the profile read failed would print without the business details
+      if (businessFailed) {
+        toast.error("Your business details couldn't be loaded. Reload the page and try again.");
+        return;
+      }
 
       pdf(<MyDocument
         customerInfo = {customerInfo}
@@ -128,6 +136,7 @@ const PdfPage = () => {
         finalPriceCents = {finalPriceCents}
         dateOfService = {dateOfService}
         invoiceNumber = {invoiceNumber}
+        business = {business}
         handleTableData = {handleTableData()}/>)
         .toBlob()
         .then((blob) => saveAs(blob, `#${invoiceNumber} - ${customerInfo?.companyName || companyName}`));
@@ -155,25 +164,32 @@ const PdfPage = () => {
                 </div>
                 <button onClick={saveFile} className="mt-3 mb-4 ml-5 shadow-md bg-blue-700 text-white rounded-xl px-6 py-2 font-bold inline-flex transition ease-in-out duration-300 hover:bg-blue-600 hover:cursor-pointer hover:scale-110">Download</button>
             </div>
-            <PDFViewer style={styles.viewer}>
-                <MyDocument
-                    customerInfo = {customerInfo}
-                    companyName = {companyName}
-                    phoneNumber = {phoneNumber}
-                    companyEmail = {companyEmail}
-                    streetAddress = {streetAddress}
-                    cityAddress = {cityAddress}
-                    stateAddress = {stateAddress}
-                    zipAddress = {zipAddress}
-                    subtotalCents = {subtotalCents}
-                    taxRate = {taxRate}
-                    taxCents = {taxCents}
-                    jobDescription = {jobDescription}
-                    finalPriceCents = {finalPriceCents}
-                    dateOfService = {dateOfService}
-                    invoiceNumber = {invoiceNumber}
-                    handleTableData = {handleTableData()}/>
-            </PDFViewer>
+            {businessFailed ? (
+                <p role="alert" className="mt-2 rounded-lg border border-danger bg-white p-4 text-base text-danger">
+                    Your business details couldn't be loaded. Reload the page and try again.
+                </p>
+            ) : (
+                <PDFViewer style={styles.viewer}>
+                    <MyDocument
+                        customerInfo = {customerInfo}
+                        companyName = {companyName}
+                        phoneNumber = {phoneNumber}
+                        companyEmail = {companyEmail}
+                        streetAddress = {streetAddress}
+                        cityAddress = {cityAddress}
+                        stateAddress = {stateAddress}
+                        zipAddress = {zipAddress}
+                        subtotalCents = {subtotalCents}
+                        taxRate = {taxRate}
+                        taxCents = {taxCents}
+                        jobDescription = {jobDescription}
+                        finalPriceCents = {finalPriceCents}
+                        dateOfService = {dateOfService}
+                        invoiceNumber = {invoiceNumber}
+                        business = {business}
+                        handleTableData = {handleTableData()}/>
+                </PDFViewer>
+            )}
         </div>
     );
 }

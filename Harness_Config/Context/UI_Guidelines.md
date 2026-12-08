@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last updated: 2026-11-19
+Last updated: 2026-12-08
 
 ## Purpose
 The interface and experience guardrails for InvoiceMe. They keep every screen in line with the [Project Vision](../../Docs/Project_Vision.md): a customer and invoice tracking web application for small businesses.
@@ -81,6 +81,17 @@ Purpose: one customer's details and their invoices
 
 Answers:
 - What have I billed this customer?
+
+### Business (`/business`)
+Purpose: the user's business profile: name, phone, email, address and the payment methods they accept; the invoice PDF prints it
+
+Answers:
+- Who do my invoices say they're from?
+
+Notes:
+- The title and the navigation link show the saved business name, or "Add your business" with none; the link carries a building icon, and below the `sm` width only the icon shows.
+- Business name and phone are required; the rest is optional, and the PDF leaves out a line whose field is empty. Payment methods are checkboxes from a fixed list.
+- A new user lands here once after their first sign-in, with a welcome notice and "Skip for now" beside "Save and continue"; both go to Home.
 
 ## Interaction patterns
 - Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted

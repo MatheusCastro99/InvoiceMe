@@ -10,6 +10,7 @@ const mongoose = require("mongoose");
 const app = require("./app");
 const CustomerModel = require("./models/customerModel");
 const InvoiceModel = require("./models/invoiceModel");
+const BusinessModel = require("./models/businessModel");
 const UserModel = require("./models/userModel");
 
 // Configuration
@@ -35,11 +36,12 @@ const start = async () => {
   }
   console.log("✓ Connected to MongoDB");
 
-  // The unique indexes (user oid, customer phone number, invoice number) must exist before the API takes requests
+  // The unique indexes (user oid, customer phone number, invoice number, business owner) must exist before the API takes requests
   try {
     await CustomerModel.init();
     await InvoiceModel.init();
     await UserModel.init();
+    await BusinessModel.init();
   } catch (error) {
     console.error("✗ Could not build indexes:", error.message);
     process.exit(1);

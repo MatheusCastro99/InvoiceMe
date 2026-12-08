@@ -1,6 +1,6 @@
 # Architecture Design
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ## Structure
 
@@ -16,6 +16,7 @@ InvoiceMe/
 │       ├── assets/
 │       ├── components/
 │       ├── config/
+│       ├── context/
 │       ├── pages/
 │       └── utils/
 └── NODEAPI/
@@ -42,7 +43,7 @@ InvoiceMe/
 ### FRONTEND/
 React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/main.jsx: installs the auth interceptors, finishes a sign-in that came back from Microsoft, and mounts the app inside `BrowserRouter` (and `MsalProvider` when Entra is configured)
-- src/App.jsx: the routes (`/signin` outside the guard, the six pages inside `RequireAuth`), the navigation bar with the signed-in name and "Sign out", and the toast container
+- src/App.jsx: the routes (`/signin` outside the guard, the seven pages inside `RequireAuth`), the business profile provider around everything, the navigation bar with the link to `/business`, the signed-in name and "Sign out", and the toast container
 - src/config/apiConfig.js: every API endpoint URL, as `API_ENDPOINTS`, built from `VITE_API_BASE_URL`
 - src/config/authConfig.js: the sign-in settings from the `VITE_ENTRA_*` variables (ADR-014), `AUTH_MODE` (`entra`, `dev` or `none`) and the MSAL client; the dev mode exists only in a dev-server run
 - src/utils/authSession.js: the current account, the API access token, the dev sign-in flag, and the return path kept in `sessionStorage` across the redirect to Microsoft
@@ -51,10 +52,15 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/utils/phone.js: the phone check (the server's pattern, ADR-003) and the `(555) 123-4567` display format
 - src/utils/date.js: the date-of-service check (the server's rule, ADR-003), the `MM/DD/YYYY` display format and the month, all read from the `YYYY-MM-DD` string without parsing it into a `Date` (ADR-013)
 - src/utils/money.js: the dollars-to-cents parsers (the server's rules, ADR-003), the display-only line total and the `$1,234.56` display format; amounts are integer cents everywhere else (ADR-012)
+- src/utils/business.js: the business profile's client rules (the server's, ADR-003) and the payment-method list, in the order the screen and the PDF show them
 - src/utils/customers.js: `fetchAllCustomers`, which walks every page of `GET /api/v2/customers` (100 a page, the server's cap) and returns one array; the home page and the invoice picker use it
 - src/pdfStyle.jsx: styles for the PDF invoice
 - eslint.config.js: ESLint flat config
 - .env.example: the `VITE_` variables to copy into `.env.local`: the API base URL and the `VITE_ENTRA_*` sign-in settings, with placeholders (ADR-007, ADR-014)
+
+### FRONTEND/src/context/
+- BusinessProvider.jsx: reads the signed-in user's business profile once, after sign-in, and holds it for the whole app (`profile`, `showWelcome`, `save`, `skip`); a save or a skip replaces its state from the API's answer, so the navigation link and the PDF follow
+- useBusiness.js: the context object and the `useBusiness` hook
 
 ### FRONTEND/src/pages/
 One file per route.
@@ -64,17 +70,18 @@ One file per route.
 - InvoicePage.jsx: `/invoice`, the invoice form: customer, line items, tax
 - PdfPage.jsx: `/pdfPage`, the invoice preview, where it is saved and downloaded as a PDF
 - ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices
+- BusinessPage.jsx: `/business`, the business profile form; with a first sign-in it carries the welcome notice and "Skip for now"
 - SignInPage.jsx: `/signin`, outside the guard: "Sign in" and "Create account" hand off to Microsoft's hosted page by redirect, and it shows the expired-session, failed-sign-in and not-set-up messages
 
 ### FRONTEND/src/components/
-- RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it also exports the loading state
-- PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`
+- RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
+- PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
 - Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details
 - TableCustomer.jsx, TableInvoice.jsx, TableDescription.jsx: the customer, invoice and line-item tables
 
 ### NODEAPI/
 Express API (CommonJS) over MongoDB with Mongoose.
-- server.js: loads `.env`, connects to MongoDB, builds the user, customer and invoice unique indexes (it exits if it cannot), then listens (port 3000 by default)
+- server.js: loads `.env`, connects to MongoDB, builds the user, customer, invoice and business unique indexes (it exits if it cannot), then listens (port 3000 by default)
 - app.js: builds the Express app, CORS, the sign-in check and the user step on `/api/v2/`, routes, the 404 handler and the error handler; it has no side effects, so it loads without a database or a network call
 - .env.example: the environment variables to copy into `.env`, including the four `ENTRA_*` sign-in variables (ADR-014)
 - scripts/v2Migration.js: the one-off data migration to the v2 shapes (`npm run migrate:v2`, `--dry-run` first); it reads and writes the raw collections, is run by hand and is never loaded by `app.js` or `server.js`
@@ -82,14 +89,15 @@ Express API (CommonJS) over MongoDB with Mongoose.
 - tests/: the Jest + Supertest suite (`npm test`), run against an in-memory MongoDB; its setup is in `tests/setup/`. Jest loads the ESM-only `jose` through `require()`, which needs Node 24.9+ and `--experimental-vm-modules` (set in the `npm test` scripts). The setup also generates a signing key, serves its public half from a loopback JWKS and signs the test tokens (`tokenHelper.js`, `authedRequest.js`), so no test calls Entra
 
 ### NODEAPI/routes/
-One router per resource under `/api/v2/`: customerRoute.js, invoiceRoute.js, taxRoute.js.
+One router per resource under `/api/v2/`: customerRoute.js, invoiceRoute.js, taxRoute.js, businessRoute.js.
 
 ### NODEAPI/controllers/
-One controller per router: customerController.js, invoiceController.js, taxController.js.
+One controller per router: customerController.js, invoiceController.js, taxController.js, businessController.js (read and save the user's business profile, and record that the first-sign-in prompt is done).
 
 ### NODEAPI/models/
-- userModel.js: the User collection, one record per Entra `oid` (ADR-015)
+- userModel.js: the User collection, one record per Entra `oid` (ADR-015); `businessPromptDoneAt` is set once, by a business save or skip
 - customerModel.js: the Customer collection; `ownerId` (the User it belongs to), and the phone number is unique per owner
+- businessModel.js: the Business collection, the user's business profile (ADR-015); `ownerId` is unique, so a user has one profile, and `paymentMethods` holds labels from `PAYMENT_METHODS`
 - invoiceModel.js: the Invoice collection; `ownerId`, and the invoice number is unique per owner; an invoice stores a copy of the customer's fields and the customer's `customerId`, which only finds a customer's invoices (ADR-008), and its money as integer cents with `lineItems`
 
 ### NODEAPI/middlewares/
@@ -102,14 +110,14 @@ One controller per router: customerController.js, invoiceController.js, taxContr
 - validators.js: the server's validation rules
 - money.js: the integer-cent math (line total, tax, final price) behind `postInvoice` and `/tax/calculate`
 - errors.js: the error classes, each with its HTTP status
-- constants.js: the state tax-rate table and the response messages
+- constants.js: the state tax-rate table, the payment-method list and the response messages
 
 ## Overview
 
 ```mermaid
 flowchart LR
     A["FRONTEND<br/>React SPA (Vite)"] -- "axios, JSON over HTTP" --> B["NODEAPI<br/>Express API /api/v2"]
-    B -- "Mongoose" --> C[("MongoDB<br/>User, Customer, Invoice")]
+    B -- "Mongoose" --> C[("MongoDB<br/>User, Customer, Invoice, Business")]
     A -- "@react-pdf/renderer" --> D["PDF file<br/>in the browser"]
     A -- "MSAL: sign-in" --> E["Microsoft Entra<br/>External ID"]
     B -- "jose: token check<br/>against Entra's keys" --> E

@@ -11,6 +11,7 @@ const cors = require("cors");
 const customerRoute = require("./routes/customerRoute");
 const taxRoute = require("./routes/taxRoute");
 const invoiceRoute = require("./routes/invoiceRoute");
+const businessRoute = require("./routes/businessRoute");
 const errorMiddleware = require("./middlewares/errorMiddleware");
 const authMiddleware = require("./middlewares/authMiddleware");
 const userMiddleware = require("./middlewares/userMiddleware");
@@ -57,7 +58,7 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "InvoiceMe Business Maintenance API",
-    version: "v2.3",
+    version: "v2.4",
     status: "running",
   });
 });
@@ -76,6 +77,7 @@ app.use("/api/v2", authMiddleware, userMiddleware);
 app.use("/api/v2/customers", customerRoute);
 app.use("/api/v2/tax", taxRoute);
 app.use("/api/v2/invoices", invoiceRoute);
+app.use("/api/v2/business", businessRoute);
 
 // 404 Handler
 app.use((req, res) => {

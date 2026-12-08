@@ -1,6 +1,6 @@
 # InvoiceMe API Documentation
 
-## API Version: v2.3
+## API Version: v2.4
 
 ### Base URL
 
@@ -392,6 +392,100 @@ The server computes every figure. With the lines above in IL (6.25%), the answer
 
 ---
 
+## Business Profile Endpoints
+
+Each user has one business profile (v2.4, ADR-015): the details the invoice PDF prints at the top, and the payment methods it lists. A request reads and changes only the signed-in user's own profile; an `ownerId` in a body is ignored. The answers carry the stored `ownerId`.
+
+Every answer has the same `data` shape:
+
+```json
+{
+  "success": true,
+  "message": "Business details saved.",
+  "data": {
+    "profile": {
+      "_id": "507f1f77bcf86cd799439021",
+      "ownerId": "507f1f77bcf86cd799439011",
+      "businessName": "Ace Plumbing & Heating",
+      "phoneNumber": "5551234567",
+      "email": "office@ace.example",
+      "streetAddress": "12 Main St",
+      "cityAddress": "Austin",
+      "stateAddress": "TX",
+      "zipAddress": "78702",
+      "paymentMethods": ["Cash", "Zelle"]
+    },
+    "showWelcome": false
+  }
+}
+```
+
+- `profile` is the user's profile, or `null` when they have none.
+- `showWelcome` is `true` until the user saves a profile or skips the first-sign-in prompt, `false` after. The date is kept on the user's record, so it holds across browsers and devices. The frontend sends a user with `showWelcome: true` to the business screen once, after sign-in.
+- `message` is sent by `PUT` only.
+
+### 1. Get the Business Profile
+
+**GET** `/business`
+
+Answers 200 `{ "profile": null, "showWelcome": true }` for a new user with no profile; a missing profile is not a 404.
+
+### 2. Save the Business Profile
+
+**PUT** `/business`
+
+Creates the user's profile, or replaces the one they have, and sets the user's first-sign-in date if it is unset. The profile is replaced as a whole: an optional field left out or sent empty is stored empty.
+
+**Request Body:**
+
+```json
+{
+  "businessName": "Ace Plumbing & Heating",
+  "phoneNumber": "(555) 123-4567",
+  "email": "office@ace.example",
+  "streetAddress": "12 Main St",
+  "cityAddress": "Austin",
+  "stateAddress": "TX",
+  "zipAddress": "78702",
+  "paymentMethods": ["Cash", "Zelle"]
+}
+```
+
+**Validation Rules:**
+
+- `businessName` (required): String, max 100 chars, no special chars except &.,()- (the customer's company name rule)
+- `phoneNumber` (required): String, valid US phone format (10 digits or formatted). It is stored and answered as its 10 digits
+- `email` (optional): Valid email format, max 150 chars
+- `streetAddress`, `cityAddress` (optional): Text
+- `stateAddress` (optional): 2 capital letters
+- `zipAddress` (optional): Valid 5 or 9-digit zip code
+- `paymentMethods` (optional): A list of distinct labels from the fixed list below; a missing list is the empty one. Any other value, an unknown label or a repeated one answers 400 `Invalid payment methods`
+
+The payment methods, in the order the screen and the PDF show them: `Cash`, `Check`, `Credit card`, `Debit card`, `Bank transfer`, `Zelle`, `Venmo`, `PayPal`.
+
+**Response (200):** the shape above, with `message: "Business details saved."`.
+
+**Error Response (400 - Validation):**
+
+```json
+{
+  "success": false,
+  "message": "Business name is required; Phone number is required",
+  "statusCode": 400,
+  "errors": ["Business name is required", "Phone number is required"]
+}
+```
+
+### 3. Skip the First-Sign-In Prompt
+
+**POST** `/business/skip`
+
+Sets the user's first-sign-in date if it is unset, with no body. It is safe to repeat: a second call answers 200 and keeps the first date. Answers `{ "profile": ..., "showWelcome": false }`, where `profile` is the profile as stored (`null` for a user who skipped without saving).
+
+All three endpoints answer 401 `Sign-in required` without a valid token.
+
+---
+
 ## Tax Endpoints
 
 ### 1. Get Tax Rate by State
@@ -509,6 +603,8 @@ All amounts are integer cents (ADR-012). `taxRate` is a percentage.
 | Sign-in required                                 | Missing, malformed, expired or invalid token, or the token lacks the API's scope | Sign in again and send `Authorization: Bearer <token>` |
 | Customer not found                               | ID doesn't exist, or the customer is another user's | Verify the customer ID             |
 | Invoice not found                                | Invoice ID doesn't exist, or the invoice is another user's | Verify the invoice ID       |
+| Business name is required; Phone number is required | A required business field is empty | Send `businessName` and `phoneNumber` |
+| Invalid payment methods                          | `paymentMethods` is not a list of distinct labels from the fixed list | Send labels from the list in "Business Profile Endpoints" |
 | Invalid id format                                | The id in the URL, or the `customerId` query parameter, is not a valid id | Use the id the API returned |
 | A valid customer id is required                  | `customerId` is missing from the invoice, or is not an id | Send the `_id` of one of your customers |
 | Invalid request data                             | A value could not be stored as sent         | Check the field types and formats          |
@@ -585,7 +681,11 @@ console.log(data.data.taxRate); // 7.25
 
 The full history is in [`VersionLog.md`](./VersionLog.md).
 
-### v2.3 (Current)
+### v2.4 (Current)
+
+- Each user has one business profile: `GET /business` (`profile` is `null` with none; `showWelcome` is `true` until the user saves or skips), `PUT /business` (creates or replaces; business name and phone required; payment methods from a fixed list) and `POST /business/skip`. The invoice PDF prints the profile (#185, ADR-015).
+
+### v2.3
 
 - Every new invoice names its customer: `POST /invoices` requires `customerId` (400 `A valid customer id is required` when missing or malformed; 404 `Customer not found` when the customer does not exist or belongs to another user). The invoice stores the id next to its copy of the customer's fields (ADR-008). `GET /invoices?customerId=<id>` lists one customer's invoices (400 `Invalid id format` for a malformed id; an unknown or foreign id answers an empty list).
 
