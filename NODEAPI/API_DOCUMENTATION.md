@@ -130,7 +130,6 @@ All endpoints return JSON responses with the following structure:
 
 ```json
 {
-  "customerId": "507f1f77bcf86cd799439011",
   "companyName": "Acme Corp",
   "phoneNumber": "(555) 123-4567",
   "companyEmail": "info@acme.com",
@@ -302,6 +301,7 @@ Every money amount is an integer number of cents (ADR-012): `106250` is $1,062.5
 
 ```json
 {
+  "customerId": "507f1f77bcf86cd799439011",
   "companyName": "Acme Corp",
   "phoneNumber": "(555) 123-4567",
   "companyEmail": "info@acme.com",
