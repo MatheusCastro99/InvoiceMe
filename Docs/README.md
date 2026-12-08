@@ -138,17 +138,21 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.4 (current)
+### v2.5 (current)
+
+`npm run migrate:v2` also gives a database from before the multi-user versions to a first user: it names the user with `MIGRATION_OWNER_OID`, owns every unowned customer and invoice, links old invoices to their customers and replaces the database-wide unique indexes. The procedure is in "Migrating a database from before v2.5" below. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
+
+### v2.4
 
 Each user has a business profile, edited on a new Business screen (new users are sent there once after their first sign-in, and can skip it), that the invoice PDF prints in place of its placeholders. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 
 ### v2.3
 
-Every new invoice names its customer by id, and `GET /invoices?customerId=` lists one customer's invoices. Invoices saved before this version have no customer id until #186. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
+Every new invoice names its customer by id, and `GET /invoices?customerId=` lists one customer's invoices. Invoices saved before this version have no customer id until the migration links them (v2.5). The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 
 ### v2.2
 
-Every customer and invoice belongs to the signed-in user, who sees and changes only their own; phone and invoice numbers are unique per user. A database created before this version shows no data to any user until the records are given an owner (#186). The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
+Every customer and invoice belongs to the signed-in user, who sees and changes only their own; phone and invoice numbers are unique per user. A database created before this version shows no data to any user until the migration gives the records an owner (v2.5). The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 
 ### v2.1
 
@@ -355,6 +359,8 @@ ENTRA_ISSUER=https://<tenant-id>.ciamlogin.com/<tenant-id>/v2.0
 ENTRA_JWKS_URI=https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/discovery/v2.0/keys
 ENTRA_API_AUDIENCE=<api-client-id>
 ENTRA_API_SCOPE=<scope-name>
+# Read only by `npm run migrate:v2`: the Entra oid of the user who gets the data stored before v2.5. Leave it empty otherwise.
+MIGRATION_OWNER_OID=
 ```
 
 > Sign-in: the API refuses every `/api/v2/` request without a valid access token (401 `Sign-in required`). The frontend signs users in by redirect to Microsoft and sends the token; its settings are the `VITE_ENTRA_*` variables below. `/` and `/health` stay open.
@@ -396,36 +402,50 @@ For local work with no Entra tenant, the API's own sign-in check can run against
 
 The API code is the same as in production: it verifies that token like any other. The dev token is read only by `npm run dev`; a production build ignores it. The token lasts 8 hours: after that, "Sign in" reuses the expired token and the app keeps returning to the "session ended" message. Stop the signer (Ctrl+C), run `npm run dev:auth` again, paste the new `VITE_DEV_AUTH_TOKEN` into `FRONTEND/.env.development.local` and restart the frontend. Never commit the token or the `.env` files.
 
-## Migrating a database from before v2.0
+## Migrating a database from before v2.5
 
-API v2.0 stores phone numbers as 10 digits, dates at UTC midnight and money as integer cents, and every path is under `/api/v2/`. A database written before v2.0 is converted once, by hand, with `NODEAPI/scripts/v2Migration.js`. The script deletes and merges nothing: a record it cannot convert is left as it is and listed with its `_id` and the reason, and you fix it by hand. It never prints a stored value, so look a record up by its `_id` in `mongosh` or Compass.
+A database written before v2.5 is converted once, by hand, with `NODEAPI/scripts/v2Migration.js` (`npm run migrate:v2`). One run does all of it:
+
+- **The v2 formats** (API v2.0): phone numbers as 10 digits, dates at UTC midnight and money as integer cents.
+- **The first user** (v2.2): every customer and invoice without an owner is given to one user, the one named by `MIGRATION_OWNER_OID`. Until then no user sees them. A record that belongs to another user is never changed.
+- **Customer ids** (v2.3): an invoice with no customer id is linked to the one customer of the same owner with the same phone number (compared as its 10 digits). If the company name differs, it is still linked and listed as a notice to check. An invoice that matches no customer (a deleted customer is a normal reason), or more than one, is listed as a notice and keeps no customer id.
+- **The indexes** (v2.2): the per-owner unique indexes `ownerId_1_phoneNumber_1` and `ownerId_1_invoiceNumber_1` are built, and then the old database-wide ones (`phoneNumber_1`, `invoiceNumber_1`) are dropped, so a second user can save a phone number or an invoice number the first user already has. An old index stays while the per-owner one is blocked.
+
+The script deletes and merges nothing: a record it cannot convert is left as it is and listed with its `_id` and the reason, and you fix it by hand. It never prints a stored value or the oid, so look a record up by its `_id` in `mongosh` or Compass. All the data goes to one user; it cannot split a database between several.
 
 Use your own connection string in place of the placeholders below, and keep it out of commits and chats.
 
-1. **Stop the API.** Nothing should write to the database during the migration.
-2. **Back up.** The backup is the only way back, because the migration removes the old money fields. This needs the [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/):
+1. **Find the first user's `oid`.** It is the Object ID on that user's page in the Microsoft Entra admin center (Users, then the user). The user must be one who will sign in to this app. With the dev signer (`npm run dev:auth`, see "Sign-in setup"), the user is the fixed "Dev user", whose oid is `DEV_USER_ID` in `NODEAPI/scripts/devAuth.js`. Put it in `NODEAPI/.env` (a git-ignored file), next to `MONGO_URL`:
+
+   ```bash
+   MIGRATION_OWNER_OID=<the user's oid>
+   ```
+
+   Without it the script refuses to run. If no `users` record has that oid yet, the run creates it, and the user's first sign-in then uses it.
+2. **Stop the API.** Nothing should write to the database during the migration.
+3. **Back up.** The backup is the only way back, because the migration removes the old money fields and the old indexes. This needs the [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/):
 
    ```bash
    mongodump --uri "<your MONGO_URL>" --out <backup-folder>
    ```
 
-3. **Dry run.** It writes nothing, not even the indexes, and lists every change, every record it cannot convert, and every invoice whose final price changes because the money is recomputed by today's rules:
+4. **Dry run.** It writes nothing (no user record, no field, no index built or dropped) and lists every change, every record it cannot convert, every invoice whose final price changes because the money is recomputed by today's rules, and every invoice that is linked with a different company name or finds no customer:
 
    ```bash
    cd NODEAPI
    npm run migrate:v2 -- --dry-run
    ```
 
-   `MONGO_URL` comes from `NODEAPI/.env` or the environment; without it the script refuses to run. It prints the host and database it will use, never the credentials. Fix each problem by hand, for example two customers with the same phone number or two invoices with the same number, and run the dry run again. It exits 0 only when nothing is reported and the unique indexes (per owner: `ownerId_1_phoneNumber_1` and `ownerId_1_invoiceNumber_1`) can be built. A record stored before v2.2 has no owner, and the index treats a missing owner as one value, so the old records are still checked for duplicates among themselves.
-4. **Run.**
+   `MONGO_URL` and `MIGRATION_OWNER_OID` come from `NODEAPI/.env` or the environment; without either the script refuses to run. It prints the host and database it will use, never the credentials. Fix each problem by hand, for example two customers with the same phone number or two invoices with the same number, and run the dry run again. It exits 0 only when nothing is reported as a problem, the per-owner indexes can be built and the old ones can be dropped. Notices do not change the exit code.
+5. **Run.**
 
    ```bash
    npm run migrate:v2
    ```
 
-   It prints the same report and then writes. A record that was reported stays untouched, and a unique index that duplicates block is not built; fix the data and run it again, which builds it.
-5. **Check.** A second dry run lists no changes and exits 0. Then start the API with `npm start`: it builds the unique indexes before it listens. Open an old invoice in the app and check its date and amounts.
-6. **Restore, if it went wrong.** Stop the API and restore the backup over the database (`--drop` replaces what is there). The backup folder holds one subfolder per database, so the address has no database name. Keep the query options in your `MONGO_URL`, such as `?authSource=<database>`:
+   It prints the same report and then writes. A record that was reported stays untouched, and a unique index that duplicates block is not built (the old one stays in place); fix the data and run it again, which builds it.
+6. **Check.** A second dry run lists no changes and exits 0 (invoices that match no customer are listed as notices again, which is fine). Then start the API with `npm start`: it builds the unique indexes before it listens. Sign in as the first user and check that the old customers and invoices are there, open an old invoice and check its date and amounts, and open a customer's profile to see its invoices. A second user sees none of them.
+7. **Restore, if it went wrong.** Stop the API and restore the backup over the database (`--drop` replaces what is there). The backup folder holds one subfolder per database, so the address has no database name. Keep the query options in your `MONGO_URL`, such as `?authSource=<database>`:
 
    ```bash
    mongorestore --uri "<your MONGO_URL with the database name removed and its query options kept>" --drop <backup-folder>
