@@ -1,13 +1,17 @@
 /**
- * v2 data migration (#141)
+ * v2 data migration (#141, #186)
  * Converts a database written before API v2.0 to the v2 shapes: phone numbers as 10 digits,
  * dateOfService as a Date at UTC midnight, invoiceNumber trimmed, and money as integer cents
- * (lineItems, subtotalCents, taxCents, finalPriceCents), then builds the unique indexes.
+ * (lineItems, subtotalCents, taxCents, finalPriceCents). It also gives every unowned customer and invoice
+ * to the first user (ADR-015), links each invoice that has no customerId to the one customer of the same
+ * owner with the same phone number (ADR-008), builds the per-owner unique indexes and then drops the old
+ * database-wide ones.
  *
- * Run it with `npm run migrate:v2 [-- --dry-run]` (the procedure is in Docs/README.md).
- * It reads and writes the raw collections: Mongoose would cast an old row and drop what the
- * schema no longer has. A record it cannot convert is left untouched and reported (_id and
- * reason); nothing is ever deleted or merged. A second run changes nothing.
+ * Run it with `npm run migrate:v2 [-- --dry-run]`, with MIGRATION_OWNER_OID set to the first user's Entra
+ * oid (the procedure is in Docs/README.md).
+ * It reads and writes the raw collections: Mongoose would cast an old row and drop what the schema no
+ * longer has. A record it cannot convert is left untouched and reported (_id and reason); nothing is ever
+ * deleted or merged. A second run changes nothing. The report prints _ids and reasons only.
  * migrate() uses the connected mongoose; only the command line connects (see main()).
  * API v2.0+
  */
@@ -16,6 +20,7 @@ const path = require("path");
 const mongoose = require("mongoose");
 const CustomerModel = require("../models/customerModel");
 const InvoiceModel = require("../models/invoiceModel");
+const UserModel = require("../models/userModel");
 const { ValidationError } = require("../utils/errors");
 const { STATE_TAX_RATES } = require("../utils/constants");
 const { computeInvoiceTotals } = require("../utils/money");
@@ -57,11 +62,27 @@ const others = (group, doc) =>
     .map(idOf)
     .join(", ");
 
-// Customers: phone numbers as digits. Returns the writes and the final phone value of every customer
-// (what the unique index will see).
-const planCustomers = (customers, result) => {
-  const ops = [];
+// Who owns a record once this run is done. The first user gets every unowned record (ADR-015): one whose ownerId
+// is missing, null, not an ObjectId, or names no record in `users`. A record of any other user keeps its owner.
+const createOwnership = (firstUserId, userIds) => {
+  const isUnowned = (doc) => !(doc.ownerId && doc.ownerId._bsontype === "ObjectId") || !userIds.has(String(doc.ownerId));
+  return { isUnowned, finalOwner: (doc) => (isUnowned(doc) ? String(firstUserId) : String(doc.ownerId)) };
+};
+
+// What a unique index sees: an owner and a value, so the same value under two owners is no duplicate
+const indexKey = (owner, value) => JSON.stringify([owner, value === undefined ? null : value]);
+
+const hasDuplicates = (keys) => new Set(keys).size < keys.length;
+
+const TEN_DIGITS = /^\d{10}$/;
+
+// Customers: phone numbers as digits, and the first user as owner. A customer whose (owner, phone) is shared is
+// reported and left as it is, and stays unowned when it was. Returns the writes, the (owner, phone) key of every
+// customer (what the unique index will see), and the customers an invoice can be linked to.
+const planCustomers = (customers, ownership, firstUserId, result) => {
+  const newPhones = new Map();
   const finals = new Map(customers.map((doc) => [doc, doc.phoneNumber]));
+  const shared = new Set();
   const groups = new Map();
 
   for (const doc of customers) {
@@ -70,7 +91,7 @@ const planCustomers = (customers, result) => {
       continue;
     }
     const digits = normalizePhoneNumber(doc.phoneNumber);
-    if (!/^\d{10}$/.test(digits)) {
+    if (!TEN_DIGITS.test(digits)) {
       result.problems.push({
         collection: "customers",
         _id: idOf(doc),
@@ -78,14 +99,17 @@ const planCustomers = (customers, result) => {
       });
       continue;
     }
-    if (!groups.has(digits)) groups.set(digits, []);
-    groups.get(digits).push(doc);
+    const groupKey = indexKey(ownership.finalOwner(doc), digits);
+    if (!groups.has(groupKey)) groups.set(groupKey, []);
+    groups.get(groupKey).push({ doc, digits });
   }
 
-  for (const [digits, group] of groups) {
+  for (const members of groups.values()) {
+    const group = members.map((member) => member.doc);
     if (group.length > 1) {
-      for (const doc of group) {
+      for (const { doc, digits } of members) {
         finals.set(doc, digits); // left as it is, but the index cannot be built on these
+        shared.add(doc);
         result.problems.push({
           collection: "customers",
           _id: idOf(doc),
@@ -94,22 +118,51 @@ const planCustomers = (customers, result) => {
       }
       continue;
     }
-    const [doc] = group;
+    const [{ doc, digits }] = members;
     if (doc.phoneNumber !== digits) {
-      ops.push({ updateOne: { filter: { _id: doc._id }, update: { $set: { phoneNumber: digits } } } });
-      result.changes.push({ collection: "customers", _id: idOf(doc), fields: ["phoneNumber"] });
+      newPhones.set(doc, digits);
       finals.set(doc, digits);
     }
   }
 
-  return { ops, finalValues: [...finals.values()] };
+  const ops = [];
+  const linkable = [];
+  for (const doc of customers) {
+    const $set = {};
+    const fields = [];
+    const leftUnowned = ownership.isUnowned(doc) && shared.has(doc);
+    if (ownership.isUnowned(doc) && !leftUnowned) {
+      $set.ownerId = firstUserId;
+      fields.push("ownerId");
+    }
+    if (newPhones.has(doc)) {
+      $set.phoneNumber = newPhones.get(doc);
+      fields.push("phoneNumber");
+    }
+    if (fields.length > 0) {
+      ops.push({ updateOne: { filter: { _id: doc._id }, update: { $set } } });
+      result.changes.push({ collection: "customers", _id: idOf(doc), fields });
+    }
+    const phone = finals.get(doc);
+    if (!leftUnowned && typeof phone === "string" && TEN_DIGITS.test(phone)) {
+      linkable.push({ _id: doc._id, owner: ownership.finalOwner(doc), phone, companyName: doc.companyName });
+    }
+  }
+
+  return {
+    ops,
+    indexKeys: customers.map((doc) => indexKey(ownership.finalOwner(doc), finals.get(doc))),
+    linkable,
+  };
 };
 
-// Invoices, invoiceNumber: trimmed, unless equal numbers remain. Returns each invoice's new number (when it
-// changes) and the final invoiceNumber of every invoice that has one (what the partial unique index will see).
-const planInvoiceNumbers = (invoices, result) => {
+// Invoices, invoiceNumber: trimmed, unless equal numbers of one owner remain (those are reported and left, and an
+// unowned one stays unowned). Returns each invoice's new number (when it changes), the invoices left alone, and the
+// (owner, number) key of every invoice that has a number (what the partial unique index will see).
+const planInvoiceNumbers = (invoices, ownership, result) => {
   const newNumbers = new Map();
   const finals = new Map();
+  const shared = new Set();
   const groups = new Map();
 
   for (const doc of invoices) {
@@ -123,14 +176,17 @@ const planInvoiceNumbers = (invoices, result) => {
       result.problems.push({ collection: "invoices", _id: idOf(doc), reason: "invoiceNumber is empty" });
       continue;
     }
-    if (!groups.has(trimmed)) groups.set(trimmed, []);
-    groups.get(trimmed).push(doc);
+    const groupKey = indexKey(ownership.finalOwner(doc), trimmed);
+    if (!groups.has(groupKey)) groups.set(groupKey, []);
+    groups.get(groupKey).push({ doc, trimmed });
   }
 
-  for (const [trimmed, group] of groups) {
+  for (const members of groups.values()) {
+    const group = members.map((member) => member.doc);
     if (group.length > 1) {
-      for (const doc of group) {
+      for (const { doc, trimmed } of members) {
         finals.set(doc, trimmed); // left as it is, but the index cannot be built on these
+        shared.add(doc);
         result.problems.push({
           collection: "invoices",
           _id: idOf(doc),
@@ -141,14 +197,18 @@ const planInvoiceNumbers = (invoices, result) => {
       }
       continue;
     }
-    const [doc] = group;
+    const [{ doc, trimmed }] = members;
     if (doc.invoiceNumber !== trimmed) {
       newNumbers.set(doc, trimmed);
       finals.set(doc, trimmed);
     }
   }
 
-  return { newNumbers, finalValues: [...finals.values()] };
+  return {
+    newNumbers,
+    shared,
+    indexKeys: [...finals].map(([doc, value]) => indexKey(ownership.finalOwner(doc), value)),
+  };
 };
 
 // dateOfService: an old MM/DD/YYYY string (the old pattern also let MMDDYYYY through) as a UTC midnight Date.
@@ -258,8 +318,37 @@ const planMoney = (doc) => {
   };
 };
 
-const planInvoices = (invoices, result) => {
-  const { newNumbers, finalValues } = planInvoiceNumbers(invoices, result);
+// A company name compared the way a person would: trimmed, repeated spaces and case ignored
+const sameName = (a, b) => {
+  const plain = (name) => (typeof name === "string" ? name.trim().replace(/\s+/g, " ").toLowerCase() : null);
+  return plain(a) !== null && plain(a) === plain(b);
+};
+
+// The customer an invoice with no customerId belongs to (ADR-008): the one customer of its owner with the same
+// 10-digit phone number. A company name that differs still links, and is noticed; no match, or two, is noticed.
+const planCustomerLink = (doc, owner, linkable, result) => {
+  const digits = typeof doc.phoneNumber === "string" ? normalizePhoneNumber(doc.phoneNumber) : null;
+  const matches = linkable.filter((customer) => customer.owner === owner && customer.phone === digits);
+  const notice = (reason) => {
+    result.notices.push({ collection: "invoices", _id: idOf(doc), reason });
+  };
+  if (matches.length === 0) {
+    notice("no customer matches the phone number, so it keeps no customer id");
+    return null;
+  }
+  if (matches.length > 1) {
+    notice("more than one customer matches the phone number, so it keeps no customer id");
+    return null;
+  }
+  const [customer] = matches;
+  if (!sameName(doc.companyName, customer.companyName)) {
+    notice(`linked to customer ${customer._id}, but the company name differs from the customer's`);
+  }
+  return customer._id;
+};
+
+const planInvoices = (invoices, ownership, firstUserId, linkable, result) => {
+  const { newNumbers, shared, indexKeys } = planInvoiceNumbers(invoices, ownership, result);
   const ops = [];
 
   for (const doc of invoices) {
@@ -267,6 +356,12 @@ const planInvoices = (invoices, result) => {
     const $unset = {};
     const fields = [];
     const id = idOf(doc);
+    const leftUnowned = ownership.isUnowned(doc) && shared.has(doc);
+
+    if (ownership.isUnowned(doc) && !leftUnowned) {
+      $set.ownerId = firstUserId;
+      fields.push("ownerId");
+    }
 
     const date = planDate(doc);
     if (date.problem) result.problems.push({ collection: "invoices", _id: id, reason: date.problem });
@@ -289,6 +384,16 @@ const planInvoices = (invoices, result) => {
       if (money.notice) result.notices.push({ collection: "invoices", _id: id, reason: money.notice });
     }
 
+    if (doc.customerId === undefined || doc.customerId === null) {
+      if (!leftUnowned) {
+        const customerId = planCustomerLink(doc, ownership.finalOwner(doc), linkable, result);
+        if (customerId) {
+          $set.customerId = customerId;
+          fields.push("customerId");
+        }
+      }
+    }
+
     if (fields.length > 0) {
       const update = { $set };
       if (Object.keys($unset).length > 0) update.$unset = $unset;
@@ -297,10 +402,8 @@ const planInvoices = (invoices, result) => {
     }
   }
 
-  return { ops, finalValues };
+  return { ops, indexKeys };
 };
-
-const hasDuplicates = (values) => new Set(values.map((value) => (value === undefined ? null : value))).size < values.length;
 
 // listIndexes fails on a collection that does not exist yet (error 26): then there is no index
 const indexExists = async (Model, name) => {
@@ -328,12 +431,43 @@ const planIndex = async (Model, collection, name, blocked, dryRun) => {
   }
 };
 
+// The old database-wide unique index of a collection (before #183), found by its key pattern whatever its name
+const findOldIndex = async (Model, key) => {
+  let indexes;
+  try {
+    indexes = await Model.collection.indexes();
+  } catch (error) {
+    if (error.code === 26) return null;
+    throw error;
+  }
+  return indexes.find((index) => index.unique && JSON.stringify(index.key) === JSON.stringify(key)) ?? null;
+};
+
+// Drops the old index, but only once the per-owner one exists (or, in a dry run, can be built): a failed build
+// must not leave the collection without uniqueness. Returns null when there is no old index.
+const planOldIndexDrop = async (Model, collection, key, perOwner, dryRun) => {
+  const old = await findOldIndex(Model, key);
+  if (!old) return null;
+  const entry = { collection, name: old.name };
+  if (!["exists", "built", "buildable"].includes(perOwner.status)) {
+    return { ...entry, status: "kept", reason: "the per-owner index is not built yet" };
+  }
+  if (dryRun) return { ...entry, status: "would drop" };
+  try {
+    await Model.collection.dropIndex(old.name);
+    return { ...entry, status: "dropped" };
+  } catch (error) {
+    return { ...entry, status: "failed", reason: `the database refused it (error ${error.code ?? error.name})` };
+  }
+};
+
 const readableReport = (result, dryRun) => {
   const lines = [];
   const count = (items, collection) => items.filter((item) => item.collection === collection).length;
   lines.push(dryRun ? "v2 migration, DRY RUN: nothing is written." : "v2 migration.");
+  lines.push("It converts the v2 formats, gives unowned records to the first user, links invoices to customers and swaps the unique indexes.");
   lines.push(
-    `Changes: ${count(result.changes, "customers")} customers, ${count(result.changes, "invoices")} invoices.` +
+    `Changes: ${count(result.changes, "users")} users, ${count(result.changes, "customers")} customers, ${count(result.changes, "invoices")} invoices.` +
       ` Notices: ${result.notices.length}. Problems: ${result.problems.length}.`
   );
   const section = (title, items, text) => {
@@ -348,37 +482,71 @@ const readableReport = (result, dryRun) => {
   return lines;
 };
 
+// The first user's id: the existing record for the oid, or a new one (in a dry run only a placeholder)
+const findOrCreateFirstUser = async (users, ownerOid, dryRun, result) => {
+  const existing = users.find((user) => user.oid === ownerOid);
+  if (existing) return existing._id;
+  if (dryRun) {
+    result.changes.push({ collection: "users", _id: "(new)", fields: ["would create the first user's record"] });
+    return new mongoose.Types.ObjectId();
+  }
+  // An upsert, like userMiddleware's, so a sign-in arriving meanwhile leaves one record
+  const now = new Date();
+  const user = await UserModel.collection.findOneAndUpdate(
+    { oid: ownerOid },
+    { $setOnInsert: { oid: ownerOid, createdAt: now, updatedAt: now } },
+    { upsert: true, returnDocument: "after" }
+  );
+  result.changes.push({ collection: "users", _id: idOf(user), fields: ["created"] });
+  return user._id;
+};
+
 /**
- * Converts the connected database. Writes nothing when dryRun is true (index builds included).
- * @param {{ dryRun?: boolean, log?: (line: string) => void }} [options]
+ * Converts the connected database. Writes nothing when dryRun is true (the user record and the indexes included).
+ * @param {{ dryRun?: boolean, ownerOid: string, log?: (line: string) => void }} options ownerOid is the first
+ *   user's Entra oid; it is never printed
  * @returns {Promise<{ changes: object[], notices: object[], problems: object[], indexes: object[] }>}
  */
-const migrate = async ({ dryRun = false, log = () => {} } = {}) => {
+const migrate = async ({ dryRun = false, ownerOid, log = () => {} } = {}) => {
+  if (typeof ownerOid !== "string" || ownerOid.trim() === "") {
+    throw new Error("migrate() needs ownerOid: the first user's Entra oid");
+  }
   const result = createResult();
+
+  const users = await UserModel.collection.find({}, { projection: { oid: 1 } }).toArray();
+  const firstUserId = await findOrCreateFirstUser(users, ownerOid, dryRun, result);
+  const ownership = createOwnership(firstUserId, new Set(users.map(idOf)));
 
   const customers = await CustomerModel.collection.find({}).toArray();
   const invoices = await InvoiceModel.collection.find({}).toArray();
 
-  const customerPlan = planCustomers(customers, result);
-  const invoicePlan = planInvoices(invoices, result);
+  const customerPlan = planCustomers(customers, ownership, firstUserId, result);
+  const invoicePlan = planInvoices(invoices, ownership, firstUserId, customerPlan.linkable, result);
 
   if (!dryRun) {
     if (customerPlan.ops.length > 0) await CustomerModel.collection.bulkWrite(customerPlan.ops, { ordered: false });
     if (invoicePlan.ops.length > 0) await InvoiceModel.collection.bulkWrite(invoicePlan.ops, { ordered: false });
   }
 
-  result.indexes.push(
-    await planIndex(CustomerModel, "customers", "ownerId_1_phoneNumber_1", hasDuplicates(customerPlan.finalValues), dryRun),
-    await planIndex(InvoiceModel, "invoices", "ownerId_1_invoiceNumber_1", hasDuplicates(invoicePlan.finalValues), dryRun)
-  );
+  const customerIndex = await planIndex(CustomerModel, "customers", "ownerId_1_phoneNumber_1", hasDuplicates(customerPlan.indexKeys), dryRun);
+  const invoiceIndex = await planIndex(InvoiceModel, "invoices", "ownerId_1_invoiceNumber_1", hasDuplicates(invoicePlan.indexKeys), dryRun);
+  result.indexes.push(customerIndex, invoiceIndex);
+
+  const oldIndexes = [
+    await planOldIndexDrop(CustomerModel, "customers", { phoneNumber: 1 }, customerIndex, dryRun),
+    await planOldIndexDrop(InvoiceModel, "invoices", { invoiceNumber: 1 }, invoiceIndex, dryRun),
+  ];
+  result.indexes.push(...oldIndexes.filter(Boolean));
 
   for (const line of readableReport(result, dryRun)) log(line);
   return result;
 };
 
-// 0 only when nothing is reported and the indexes are built (or, in a dry run, buildable). Notices don't count.
+// 0 only when nothing is reported and the per-owner indexes are built (or, in a dry run, buildable) and no old
+// index is left behind. Notices don't count.
 const exitCodeFor = (result) => {
-  const indexesReady = result.indexes.every((index) => ["exists", "built", "buildable"].includes(index.status));
+  const ready = ["exists", "built", "buildable", "dropped", "would drop"];
+  const indexesReady = result.indexes.every((index) => ready.includes(index.status));
   return result.problems.length === 0 && indexesReady ? 0 : 1;
 };
 
@@ -409,6 +577,14 @@ const main = async (argv) => {
     return 1;
   }
 
+  const ownerOid = (process.env.MIGRATION_OWNER_OID || "").trim();
+  if (!ownerOid) {
+    console.error(
+      "MIGRATION_OWNER_OID is not set. The migration must name the first user (the Entra oid of the user who gets the existing data), so it will not run. The procedure is in Docs/README.md."
+    );
+    return 1;
+  }
+
   console.log(`Target: ${describeTarget(url)}`);
   try {
     // autoIndex and autoCreate off: Mongoose would otherwise build the indexes, and create any missing
@@ -420,7 +596,7 @@ const main = async (argv) => {
   }
 
   try {
-    const result = await migrate({ dryRun, log: console.log });
+    const result = await migrate({ dryRun, ownerOid, log: console.log });
     return exitCodeFor(result);
   } catch (error) {
     console.error(`The migration stopped (${errorLabel(error)}). The database may be partly converted: run it again.`);
