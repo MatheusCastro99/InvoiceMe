@@ -31,6 +31,10 @@ export const API_ENDPOINTS = {
     BY_CUSTOMER: (id) => `${API_BASE_URL}/api/${API_VERSION}/invoices?customerId=${encodeURIComponent(id)}`,
   },
 
+  // Business profile: GET reads it, PUT saves it; BUSINESS_SKIP records that the first-sign-in prompt was skipped
+  BUSINESS: `${API_BASE_URL}/api/${API_VERSION}/business`,
+  BUSINESS_SKIP: `${API_BASE_URL}/api/${API_VERSION}/business/skip`,
+
   // Tax Endpoints
   TAX: {
     GET_RATE: `${API_BASE_URL}/api/${API_VERSION}/tax/rate`,

@@ -1,0 +1,88 @@
+/**
+ * Business profile rules
+ * The client's checks follow the server's validateBusinessData in NODEAPI/utils/validators.js (ADR-003):
+ * the same patterns, the same required and optional fields, the same payment-method list. A value is
+ * checked as typed (not trimmed), because the server checks it as sent. Keep the two in step.
+ */
+
+import { isValidPhoneNumber, formatPhoneNumber } from "./phone";
+
+// NODEAPI/utils/constants.js (PAYMENT_METHODS): the labels, in the order the screen and the PDF show them
+export const PAYMENT_METHODS = [
+  "Cash",
+  "Check",
+  "Credit card",
+  "Debit card",
+  "Bank transfer",
+  "Zelle",
+  "Venmo",
+  "PayPal",
+];
+
+// NODEAPI/utils/validators.js (VALIDATION_PATTERNS)
+const NAME_PATTERN = /^[a-zA-Z0-9\s\-&.,()]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ZIP_PATTERN = /^\d{5}(-\d{4})?$/;
+const STATE_PATTERN = /^[A-Z]{2}$/;
+
+export const STATE_HINT = "2 letters, like TX";
+export const ZIP_HINT = "5 digits, like 78702 or 78702-1234";
+
+export const EMPTY_BUSINESS_VALUES = {
+  businessName: "",
+  phoneNumber: "",
+  email: "",
+  streetAddress: "",
+  cityAddress: "",
+  stateAddress: "",
+  zipAddress: "",
+  paymentMethods: [],
+};
+
+// The form's values for a saved profile (or for none): the phone is shown formatted
+export const valuesFromProfile = (profile) =>
+  profile
+    ? {
+        businessName: profile.businessName ?? "",
+        phoneNumber: formatPhoneNumber(profile.phoneNumber ?? ""),
+        email: profile.email ?? "",
+        streetAddress: profile.streetAddress ?? "",
+        cityAddress: profile.cityAddress ?? "",
+        stateAddress: profile.stateAddress ?? "",
+        zipAddress: profile.zipAddress ?? "",
+        paymentMethods: Array.isArray(profile.paymentMethods) ? profile.paymentMethods : [],
+      }
+    : EMPTY_BUSINESS_VALUES;
+
+// A message for each field the server would refuse; an empty object means the server accepts the values.
+// Street, city and the payment methods have no rule the form can break: the methods are ticked from the list.
+export const validateBusinessValues = (values) => {
+  const errors = {};
+  const { businessName, phoneNumber, email, stateAddress, zipAddress } = values;
+
+  if (!businessName) {
+    errors.businessName = "Enter your business name";
+  } else if (businessName.trim().length === 0 || businessName.length > 100 || !NAME_PATTERN.test(businessName)) {
+    errors.businessName = "Use letters, numbers and & . , ( ) -, up to 100 characters";
+  }
+
+  if (!phoneNumber) {
+    errors.phoneNumber = "Enter a 10-digit phone number";
+  } else if (!isValidPhoneNumber(phoneNumber)) {
+    errors.phoneNumber = "Enter a 10-digit phone number, like 555-123-4567";
+  }
+
+  if (email && (email.length > 150 || !EMAIL_PATTERN.test(email))) {
+    errors.email = "Enter an email like name@example.com, up to 150 characters";
+  }
+
+  if (stateAddress && !STATE_PATTERN.test(stateAddress)) {
+    errors.stateAddress = STATE_HINT;
+  }
+
+  if (zipAddress && !ZIP_PATTERN.test(zipAddress)) {
+    errors.zipAddress = ZIP_HINT;
+  }
+
+  return errors;
+};

@@ -16,6 +16,7 @@ InvoiceMe/
 │       ├── assets/
 │       ├── components/
 │       ├── config/
+│       ├── context/
 │       ├── pages/
 │       └── utils/
 └── NODEAPI/
@@ -42,7 +43,7 @@ InvoiceMe/
 ### FRONTEND/
 React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/main.jsx: installs the auth interceptors, finishes a sign-in that came back from Microsoft, and mounts the app inside `BrowserRouter` (and `MsalProvider` when Entra is configured)
-- src/App.jsx: the routes (`/signin` outside the guard, the six pages inside `RequireAuth`), the navigation bar with the signed-in name and "Sign out", and the toast container
+- src/App.jsx: the routes (`/signin` outside the guard, the seven pages inside `RequireAuth`), the business profile provider around everything, the navigation bar with the link to `/business`, the signed-in name and "Sign out", and the toast container
 - src/config/apiConfig.js: every API endpoint URL, as `API_ENDPOINTS`, built from `VITE_API_BASE_URL`
 - src/config/authConfig.js: the sign-in settings from the `VITE_ENTRA_*` variables (ADR-014), `AUTH_MODE` (`entra`, `dev` or `none`) and the MSAL client; the dev mode exists only in a dev-server run
 - src/utils/authSession.js: the current account, the API access token, the dev sign-in flag, and the return path kept in `sessionStorage` across the redirect to Microsoft
@@ -51,10 +52,15 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/utils/phone.js: the phone check (the server's pattern, ADR-003) and the `(555) 123-4567` display format
 - src/utils/date.js: the date-of-service check (the server's rule, ADR-003), the `MM/DD/YYYY` display format and the month, all read from the `YYYY-MM-DD` string without parsing it into a `Date` (ADR-013)
 - src/utils/money.js: the dollars-to-cents parsers (the server's rules, ADR-003), the display-only line total and the `$1,234.56` display format; amounts are integer cents everywhere else (ADR-012)
+- src/utils/business.js: the business profile's client rules (the server's, ADR-003) and the payment-method list, in the order the screen and the PDF show them
 - src/utils/customers.js: `fetchAllCustomers`, which walks every page of `GET /api/v2/customers` (100 a page, the server's cap) and returns one array; the home page and the invoice picker use it
 - src/pdfStyle.jsx: styles for the PDF invoice
 - eslint.config.js: ESLint flat config
 - .env.example: the `VITE_` variables to copy into `.env.local`: the API base URL and the `VITE_ENTRA_*` sign-in settings, with placeholders (ADR-007, ADR-014)
+
+### FRONTEND/src/context/
+- BusinessProvider.jsx: reads the signed-in user's business profile once, after sign-in, and holds it for the whole app (`profile`, `showWelcome`, `save`, `skip`); a save or a skip replaces its state from the API's answer, so the navigation link follows
+- useBusiness.js: the context object and the `useBusiness` hook
 
 ### FRONTEND/src/pages/
 One file per route.
@@ -64,10 +70,11 @@ One file per route.
 - InvoicePage.jsx: `/invoice`, the invoice form: customer, line items, tax
 - PdfPage.jsx: `/pdfPage`, the invoice preview, where it is saved and downloaded as a PDF
 - ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices
+- BusinessPage.jsx: `/business`, the business profile form; with a first sign-in it carries the welcome notice and "Skip for now"
 - SignInPage.jsx: `/signin`, outside the guard: "Sign in" and "Create account" hand off to Microsoft's hosted page by redirect, and it shows the expired-session, failed-sign-in and not-set-up messages
 
 ### FRONTEND/src/components/
-- RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it also exports the loading state
+- RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
 - PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`
 - Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details
 - TableCustomer.jsx, TableInvoice.jsx, TableDescription.jsx: the customer, invoice and line-item tables
