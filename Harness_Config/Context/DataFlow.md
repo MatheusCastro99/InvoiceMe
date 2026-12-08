@@ -55,7 +55,7 @@ flowchart TD
 Notes:
 - "Once" lives on the user record (`businessPromptDoneAt`), so it holds across browsers and devices; within one app load the redirect fires at most once, so the Home icon is never a trap.
 - A user with no profile gets `profile: null` with a 200, not a 404.
-- The PDF prints the profile as it is when the PDF is made (`PdfPage.jsx` and `TableInvoice.jsx` read it from `useBusiness` and pass it to `PdfDocument.jsx` as `business`); invoices keep no copy of it. With no profile the PDF has no business block and no payment-methods lines.
+- The PDF prints the profile as it is when the PDF is made (`PdfPage.jsx` and `TableInvoice.jsx` read it from `useBusiness` and pass it to `PdfDocument.jsx` as `business`); invoices keep no copy of it. With no profile the PDF has no business block and no payment-methods lines. When the profile read failed (`status` is `error`), no PDF is made: the two download buttons toast "Your business details couldn't be loaded. Reload the page and try again." and `PdfPage.jsx` shows that sentence in place of the viewer.
 - The client's checks mirror `validateBusinessData` exactly (ADR-003). Every query on the profile is by `ownerId: req.user.id`; the body's `ownerId` is ignored.
 
 ## Save an invoice

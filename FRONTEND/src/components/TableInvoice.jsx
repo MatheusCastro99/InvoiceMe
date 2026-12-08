@@ -22,7 +22,7 @@ import { formatCents } from "../utils/money";
 import { useBusiness } from "../context/useBusiness";
 
 const TableInvoice = ({ invoices, getInvoices, customers}) => {
-  const { profile: business } = useBusiness();
+  const { profile: business, status: businessStatus } = useBusiness();
   const [delCheckBox, setDelCheckBox] = useState(true);
   const calendarDiv = document.getElementById('calBox');
   const [month, setMonth] = useState();
@@ -31,6 +31,11 @@ const TableInvoice = ({ invoices, getInvoices, customers}) => {
   let invoicesArr = [];
 
   const saveInvoice = (invoice) => {
+      // A PDF made while the profile read failed would print without the business details
+      if (businessStatus === "error") {
+        toast.error("Your business details couldn't be loaded. Reload the page and try again.");
+        return;
+      }
 
       pdf(<MyDocument
         customerInfo = {invoice.customerInfo}
