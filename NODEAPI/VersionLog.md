@@ -252,3 +252,15 @@ Currently, 5 states are available for auto tax calculation. They are:
 - New index `{ ownerId: 1, customerId: 1 }` on invoices, built with the others.
 - The frontend sends the id when an invoice is saved, and a profile lists its invoices with the filter instead of matching the company name, so a renamed customer keeps their invoices on their profile.
 - `GET /` now answers `version: "v2.3"`.
+
+## v2.4
+
+### Business profile (#185, ADR-015):
+
+- New endpoints under `/api/v2/business`, behind the sign-in check and the user record: `GET /` reads the signed-in user's business profile, `PUT /` creates or replaces it, `POST /skip` records that the user skipped the first-sign-in prompt. Each answers `{ success: true, data: { profile, showWelcome } }`; `PUT` adds `message: "Business details saved."` (new message, `RESPONSE_MESSAGES.BUSINESS_SAVED`). With no profile, `GET` answers 200 with `profile: null`, not 404.
+- New model `BusinessModel` (collection `businesses`): `ownerId` (unique, so there is one profile per user; set from `req.user.id`, never from the body), `businessName` and `phoneNumber` (required; the phone is stored as its digits), `email`, `streetAddress`, `cityAddress`, `stateAddress`, `zipAddress` (optional, default empty) and `paymentMethods`. `PUT` is one upsert on `ownerId` that replaces the profile as a whole, built from the known fields only, so a cleared field is cleared.
+- New `PAYMENT_METHODS` in `utils/constants.js` (Cash, Check, Credit card, Debit card, Bank transfer, Zelle, Venmo, PayPal) and `validateBusinessData` in `utils/validators.js`, which reuses the customer's rules for the name, phone, email, ZIP and state; payment methods must be a list of distinct labels from `PAYMENT_METHODS`. New `validateBusinessInput` in the validation middleware.
+- The user record gains `businessPromptDoneAt`, set once by a save or a skip. `showWelcome` is true while it is unset, so the frontend sends a user to the business screen once after their first sign-in, across browsers and devices. Users from before this version have none and see the screen once.
+- `server.js` builds the new unique index (`BusinessModel.init()`) before the API takes requests.
+- The invoice PDF prints the profile in place of its placeholders (frontend); invoices keep no copy of it.
+- `GET /` now answers `version: "v2.4"`.

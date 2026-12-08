@@ -26,6 +26,7 @@ Current delivery includes:
 - **Sign-in** with Microsoft Entra External ID: every page and every `/api/v2/` request needs a signed-in user
 - **API versioning** with `/api/v2/` routes
 - **Customer CRUD** with validation and duplicate protection
+- **Business profile**: each user saves their business name, contact details and accepted payment methods on the Business screen; the invoice PDF prints them
 - **Invoice creation and history** with tax-aware business logic
 - **PDF-ready invoice flow** and frontend invoice views
 - **MongoDB-backed persistence** and health checks for runtime validation
@@ -137,7 +138,11 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.3 (current)
+### v2.4 (current)
+
+Each user has a business profile, edited on a new Business screen (new users are sent there once after their first sign-in, and can skip it), that the invoice PDF prints in place of its placeholders. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
+
+### v2.3
 
 Every new invoice names its customer by id, and `GET /invoices?customerId=` lists one customer's invoices. Invoices saved before this version have no customer id until #186. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 

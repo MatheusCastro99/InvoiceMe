@@ -1,6 +1,6 @@
 # Architecture Design
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ## Structure
 
@@ -74,7 +74,7 @@ One file per route.
 
 ### NODEAPI/
 Express API (CommonJS) over MongoDB with Mongoose.
-- server.js: loads `.env`, connects to MongoDB, builds the user, customer and invoice unique indexes (it exits if it cannot), then listens (port 3000 by default)
+- server.js: loads `.env`, connects to MongoDB, builds the user, customer, invoice and business unique indexes (it exits if it cannot), then listens (port 3000 by default)
 - app.js: builds the Express app, CORS, the sign-in check and the user step on `/api/v2/`, routes, the 404 handler and the error handler; it has no side effects, so it loads without a database or a network call
 - .env.example: the environment variables to copy into `.env`, including the four `ENTRA_*` sign-in variables (ADR-014)
 - scripts/v2Migration.js: the one-off data migration to the v2 shapes (`npm run migrate:v2`, `--dry-run` first); it reads and writes the raw collections, is run by hand and is never loaded by `app.js` or `server.js`
@@ -82,14 +82,15 @@ Express API (CommonJS) over MongoDB with Mongoose.
 - tests/: the Jest + Supertest suite (`npm test`), run against an in-memory MongoDB; its setup is in `tests/setup/`. Jest loads the ESM-only `jose` through `require()`, which needs Node 24.9+ and `--experimental-vm-modules` (set in the `npm test` scripts). The setup also generates a signing key, serves its public half from a loopback JWKS and signs the test tokens (`tokenHelper.js`, `authedRequest.js`), so no test calls Entra
 
 ### NODEAPI/routes/
-One router per resource under `/api/v2/`: customerRoute.js, invoiceRoute.js, taxRoute.js.
+One router per resource under `/api/v2/`: customerRoute.js, invoiceRoute.js, taxRoute.js, businessRoute.js.
 
 ### NODEAPI/controllers/
-One controller per router: customerController.js, invoiceController.js, taxController.js.
+One controller per router: customerController.js, invoiceController.js, taxController.js, businessController.js (read and save the user's business profile, and record that the first-sign-in prompt is done).
 
 ### NODEAPI/models/
-- userModel.js: the User collection, one record per Entra `oid` (ADR-015)
+- userModel.js: the User collection, one record per Entra `oid` (ADR-015); `businessPromptDoneAt` is set once, by a business save or skip
 - customerModel.js: the Customer collection; `ownerId` (the User it belongs to), and the phone number is unique per owner
+- businessModel.js: the Business collection, the user's business profile (ADR-015); `ownerId` is unique, so a user has one profile, and `paymentMethods` holds labels from `PAYMENT_METHODS`
 - invoiceModel.js: the Invoice collection; `ownerId`, and the invoice number is unique per owner; an invoice stores a copy of the customer's fields and the customer's `customerId`, which only finds a customer's invoices (ADR-008), and its money as integer cents with `lineItems`
 
 ### NODEAPI/middlewares/
@@ -102,14 +103,14 @@ One controller per router: customerController.js, invoiceController.js, taxContr
 - validators.js: the server's validation rules
 - money.js: the integer-cent math (line total, tax, final price) behind `postInvoice` and `/tax/calculate`
 - errors.js: the error classes, each with its HTTP status
-- constants.js: the state tax-rate table and the response messages
+- constants.js: the state tax-rate table, the payment-method list and the response messages
 
 ## Overview
 
 ```mermaid
 flowchart LR
     A["FRONTEND<br/>React SPA (Vite)"] -- "axios, JSON over HTTP" --> B["NODEAPI<br/>Express API /api/v2"]
-    B -- "Mongoose" --> C[("MongoDB<br/>User, Customer, Invoice")]
+    B -- "Mongoose" --> C[("MongoDB<br/>User, Customer, Invoice, Business")]
     A -- "@react-pdf/renderer" --> D["PDF file<br/>in the browser"]
     A -- "MSAL: sign-in" --> E["Microsoft Entra<br/>External ID"]
     B -- "jose: token check<br/>against Entra's keys" --> E
