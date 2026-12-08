@@ -154,7 +154,13 @@ const BusinessPage = () => {
                 slotProps={{ htmlInput: { "aria-required": true } }}
                 {...bind("phoneNumber")}
               />
-              <Field id="email" label="Email" autoComplete="email" inputMode="email" {...bind("email")} />
+              <Field
+                id="email"
+                label="Email"
+                autoComplete="email"
+                slotProps={{ htmlInput: { inputMode: "email" } }}
+                {...bind("email")}
+              />
             </div>
           </div>
         </section>

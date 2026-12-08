@@ -2,7 +2,7 @@
 
 A comprehensive, production-ready CRUD application for managing customers and generating invoices for a small businesses.
 
-**Version:** 2.1
+**Version:** 2.4
 **Status:** Production-ready MVP
 **Stack:** MERN (MongoDB, Express.js, React.js, Node.js) + Tailwind CSS
 
@@ -217,7 +217,7 @@ InvoiceMe/
 │   ├── scripts/        # Dev signer (dev:auth) and the v2 data migration
 │   ├── tests/          # Jest + Supertest suite; setup in tests/setup/
 │   ├── app.js          # Express app: middleware, routes, error handling
-│   ├── server.js       # Bootstrap: env, MongoDB connection, user, customer and invoice indexes, listen
+│   ├── server.js       # Bootstrap: env, MongoDB connection, user, business, customer and invoice indexes, listen
 │   ├── jest.config.js
 │   ├── API_DOCUMENTATION.md # API reference
 │   ├── VersionLog.md   # API change log
@@ -227,8 +227,9 @@ InvoiceMe/
 │   ├── src/
 │   │   ├── components/ # UI blocks and reusable views
 │   │   ├── pages/      # Page-level screens
+│   │   ├── context/    # The business profile, loaded once after sign-in
 │   │   ├── config/     # API endpoints and sign-in configuration
-│   │   ├── utils/      # Sign-in session, interceptors and useAuth; customer list paging; phone, date and money checks and display formats
+│   │   ├── utils/      # Sign-in session, interceptors and useAuth; customer list paging; phone, date and money checks and display formats; the business profile checks
 │   │   └── App.jsx
 │   ├── .env.example
 │   ├── package.json
@@ -270,9 +271,17 @@ DELETE /api/v2/customers/:id          # Delete
 **Invoice Endpoints:**
 
 ```
-GET    /api/v2/invoices               # List
+GET    /api/v2/invoices               # List (?customerId= for one customer's)
 POST   /api/v2/invoices               # Create
 DELETE /api/v2/invoices/:id           # Delete
+```
+
+**Business Profile Endpoints:**
+
+```
+GET    /api/v2/business               # Get the profile (or null)
+PUT    /api/v2/business               # Create or replace
+POST   /api/v2/business/skip          # Skip the first-sign-in prompt
 ```
 
 **Tax Endpoints:**
