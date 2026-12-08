@@ -8,6 +8,7 @@ const { ValidationError } = require("../utils/errors");
 const {
   validateCustomerData,
   validateInvoiceData,
+  validateInvoiceQuery,
 } = require("../utils/validators");
 
 const validateCustomerInput = (req, res, next) => {
@@ -34,7 +35,20 @@ const validateInvoiceInput = (req, res, next) => {
   next();
 };
 
+const validateInvoiceQueryInput = (req, res, next) => {
+  const { isValid, errors } = validateInvoiceQuery(req.query);
+
+  if (!isValid) {
+    const error = new ValidationError(errors.join("; "));
+    error.errors = errors;
+    return next(error);
+  }
+
+  next();
+};
+
 module.exports = {
   validateCustomerInput,
   validateInvoiceInput,
+  validateInvoiceQueryInput,
 };

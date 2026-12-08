@@ -1,6 +1,6 @@
 # InvoiceMe API Documentation
 
-## API Version: v2.2
+## API Version: v2.3
 
 ### Base URL
 
@@ -256,6 +256,10 @@ The body is validated like Create Customer: `companyName` and `phoneNumber` are 
 
 **GET** `/invoices`
 
+**Query parameters:**
+
+- `customerId` (optional): the id of a customer. Only the signed-in user's invoices saved with that customer id are returned, newest first, in the same answer shape. A value that is not a valid id (anything but 24 hexadecimal characters, or the parameter given twice) answers 400 `Invalid id format`. An id that no customer has, or that belongs to another user's customer, matches nothing and answers an empty list (`"data": []`, `"count": 0`); the filter does not look the customer up. Without the parameter, the list is every one of the user's invoices, as before. Invoices stored before v2.3 have no `customerId` and are not returned by the filter (#186 gives them one).
+
 **Response:**
 
 ```json
@@ -264,6 +268,7 @@ The body is validated like Create Customer: `companyName` and `phoneNumber` are 
   "data": [
     {
       "_id": "507f1f77bcf86cd799439020",
+      "customerId": "507f1f77bcf86cd799439011",
       "companyName": "Acme Corp",
       "phoneNumber": "(555) 123-4567",
       "dateOfService": "2024-01-10",
@@ -296,6 +301,7 @@ Every money amount is an integer number of cents (ADR-012): `106250` is $1,062.5
 
 ```json
 {
+  "customerId": "507f1f77bcf86cd799439011",
   "companyName": "Acme Corp",
   "phoneNumber": "(555) 123-4567",
   "companyEmail": "info@acme.com",
@@ -320,6 +326,7 @@ The server computes every figure. With the lines above in IL (6.25%), the answer
 
 **Validation Rules:**
 
+- `customerId` (required): the id of one of the signed-in user's customers, as a string of 24 hexadecimal characters. A missing value, or one that is not an id (a list, an object, a number, a shorter string), answers 400 `A valid customer id is required`. An id that no customer has, or that belongs to another user, answers 404 `Customer not found`, the same for both. The invoice stores the id only so that the customer's invoices can be found (`GET /invoices?customerId=`); it never changes afterwards. The fields below are still a copy of the customer's fields taken when the invoice is saved, so renaming or deleting the customer later leaves the invoice, its fields and its `customerId` as they were (ADR-008)
 - `companyName` (required): String
 - `phoneNumber` (required): String, valid US phone format
 - `dateOfService` (required): a real calendar date written `YYYY-MM-DD` (a string; `10/27/2026`, `2026-02-30` and a number are refused with 400 `Date of service must be a real date in YYYY-MM-DD format`). It is stored as a date at UTC midnight and every answer that returns an invoice (list, create, delete) sends it back as `YYYY-MM-DD`, whatever the server's time zone. An invoice stored before v1.24 with a non-date value in this field still lists, but its answer leaves out `dateOfService`, until `npm run migrate:v2` converts it (see "Migrating a database from before v2.0" in `Docs/README.md`). A value stored as `MM/DD/YYYY` before v1.24 is read in the server's local time and can come back a day off, until `npm run migrate:v2` converts it
@@ -502,7 +509,8 @@ All amounts are integer cents (ADR-012). `taxRate` is a percentage.
 | Sign-in required                                 | Missing, malformed, expired or invalid token, or the token lacks the API's scope | Sign in again and send `Authorization: Bearer <token>` |
 | Customer not found                               | ID doesn't exist, or the customer is another user's | Verify the customer ID             |
 | Invoice not found                                | Invoice ID doesn't exist, or the invoice is another user's | Verify the invoice ID       |
-| Invalid id format                                | The id in the URL is not a valid id         | Use the id the API returned                |
+| Invalid id format                                | The id in the URL, or the `customerId` query parameter, is not a valid id | Use the id the API returned |
+| A valid customer id is required                  | `customerId` is missing from the invoice, or is not an id | Send the `_id` of one of your customers |
 | Invalid request data                             | A value could not be stored as sent         | Check the field types and formats          |
 | A record with this value already exists          | A unique value is already stored for this user | Use a different value                   |
 | An error occurred while processing your request  | Unexpected server error (details are logged)| Retry; check the API log if it persists    |
@@ -577,7 +585,11 @@ console.log(data.data.taxRate); // 7.25
 
 The full history is in [`VersionLog.md`](./VersionLog.md).
 
-### v2.2 (Current)
+### v2.3 (Current)
+
+- Every new invoice names its customer: `POST /invoices` requires `customerId` (400 `A valid customer id is required` when missing or malformed; 404 `Customer not found` when the customer does not exist or belongs to another user). The invoice stores the id next to its copy of the customer's fields (ADR-008). `GET /invoices?customerId=<id>` lists one customer's invoices (400 `Invalid id format` for a malformed id; an unknown or foreign id answers an empty list).
+
+### v2.2
 
 - Every customer and invoice belongs to the signed-in user, who sees and changes only their own. Another user's id answers 404 like a missing one. Phone numbers and invoice numbers are unique per user. Answers include `ownerId`. A local user record is created on a user's first request (ADR-015).
 

@@ -107,7 +107,7 @@ Rules:
 - Deleting a customer leaves their invoices, and the id on them, untouched; the id then names no customer.
 - The id is never used to show or rewrite an invoice's customer details.
 
-Status: Accepted, pending (#184 stores the id; #186 gives it to existing invoices)
+Status: Accepted, pending (#186 gives it to existing invoices)
 
 ### ADR-009
 Components change what the page shows through React state. They never read or change the DOM directly (`document.getElementById`, `classList`).

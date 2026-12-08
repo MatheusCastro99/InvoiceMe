@@ -137,7 +137,11 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.2 (current)
+### v2.3 (current)
+
+Every new invoice names its customer by id, and `GET /invoices?customerId=` lists one customer's invoices. Invoices saved before this version have no customer id until #186. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
+
+### v2.2
 
 Every customer and invoice belongs to the signed-in user, who sees and changes only their own; phone and invoice numbers are unique per user. A database created before this version shows no data to any user until the records are given an owner (#186). The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 

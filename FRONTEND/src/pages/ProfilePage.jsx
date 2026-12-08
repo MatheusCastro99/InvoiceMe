@@ -25,7 +25,7 @@ const ProfilePage = () => {
 
     const getInvoices = async() => {
         try {
-            const response = await axios.get(API_ENDPOINTS.INVOICES.LIST);
+            const response = await axios.get(API_ENDPOINTS.INVOICES.BY_CUSTOMER(id));
             //console.log(response.data);
             setInvoices(response.data.data || response.data);
           } catch (error) {

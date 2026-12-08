@@ -10,18 +10,23 @@ const {
   delInvoice,
   postInvoice,
 } = require("../controllers/invoiceController");
-const { validateInvoiceInput } = require("../middlewares/validationMiddleware");
+const {
+  validateInvoiceInput,
+  validateInvoiceQueryInput,
+} = require("../middlewares/validationMiddleware");
 
 const invoiceRouter = express.Router();
 
 /**
  * @route GET /api/v2/invoices
- * @returns {Array} List of all invoices
+ * @query {string} customerId - Optional, a valid id; only that customer's invoices (an unknown or foreign id matches none)
+ * @returns {Array} List of the user's invoices, newest first
  */
-invoiceRouter.get("/", getInvoice);
+invoiceRouter.get("/", validateInvoiceQueryInput, getInvoice);
 
 /**
  * @route POST /api/v2/invoices
+ * @body {string} customerId - Required, the id of one of the user's customers (404 when there is none)
  * @body {string} companyName - Required
  * @body {string} phoneNumber - Required
  * @body {string} dateOfService - Required, a real date as YYYY-MM-DD

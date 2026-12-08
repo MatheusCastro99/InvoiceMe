@@ -234,7 +234,8 @@ const TableInvoice = ({ invoices, getInvoices, customers}) => {
           );
         }
 
-        else if ((currInvoice.companyName===customers.companyName)) {
+        // A customer's profile gets only that customer's invoices from the API (found by id), so it shows every one it is given
+        else if (isProfilePage(customers)) {
           return (
             <tr key={currInvoice._id}>
               <td className="p-4 border-b ">{currInvoice.companyName}</td>

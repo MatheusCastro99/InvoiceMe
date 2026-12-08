@@ -80,13 +80,14 @@ const PdfPage = () => {
 
     const saveInvoice = async(e) => { 
       e.preventDefault()
-      if(customerInfo.companyName === undefined || dateOfService === undefined || finalPriceCents === undefined){
+      if(!customerInfo?._id || customerInfo.companyName === undefined || dateOfService === undefined || finalPriceCents === undefined){
         toast.error('Please fill out all input completely');
         return;
       }
       try {
         await axios.post(API_ENDPOINTS.INVOICES.CREATE, 
             {
+                customerId:customerInfo._id,
                 companyName:customerInfo.companyName,
                 phoneNumber:customerInfo.phoneNumber,
                 companyEmail:customerInfo.companyEmail,
