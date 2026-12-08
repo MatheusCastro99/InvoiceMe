@@ -4,7 +4,9 @@
 
 const request = require("./setup/authedRequest");
 const app = require("../app");
+const CustomerModel = require("../models/customerModel");
 const { RESPONSE_MESSAGES } = require("../utils/constants");
+const { testUserId } = require("./setup/testUser");
 
 describe("POST /api/v2/tax/rate", () => {
   it.each([
@@ -72,9 +74,15 @@ describe("POST /api/v2/tax/calculate", () => {
   });
 
   it("gives the same figures as POST /invoices for the same lines", async () => {
+    const customer = await CustomerModel.create({
+      ownerId: await testUserId(),
+      companyName: "Acme Plumbing",
+      phoneNumber: "5551234567",
+    });
     const invoice = await request(app)
       .post("/api/v2/invoices")
       .send({
+        customerId: customer.id,
         companyName: "Acme Plumbing",
         phoneNumber: "5551234567",
         stateAddress: "CA",

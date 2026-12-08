@@ -240,3 +240,15 @@ Currently, 5 states are available for auto tax calculation. They are:
 - `npm run migrate:v2` and its tests check and build the per-owner index names `ownerId_1_phoneNumber_1` and `ownerId_1_invoiceNumber_1`.
 - `GET /` now answers `version: "v2.2"`.
 - Existing databases: until #186, a database created before Epic 3 shows no data to any user (its records have no owner) and keeps its old database-wide indexes (`phoneNumber_1`, `invoiceNumber_1`); #186 assigns the records to an owner and drops them.
+
+## v2.3
+
+### Invoices reference their customer by id (#184, ADR-008):
+
+- Breaking: `POST /api/v2/invoices` requires `customerId`, the `_id` of one of the signed-in user's customers. A missing or malformed value answers 400 `A valid customer id is required` (new message, `RESPONSE_MESSAGES.CUSTOMER_ID_INVALID`); an id that no customer has, or that belongs to another user, answers 404 `Customer not found`. The check is `CustomerModel.exists({ _id, ownerId })` in the controller, because the validators never touch the database.
+- The invoice stores `customerId` (ObjectId, ref `Customer`, not changeable once stored) next to the copy of the customer's fields it already kept. The id only finds a customer's invoices; the stored copy is what is shown, and a customer change or deletion never touches existing invoices. The field is not schema-required, because invoices from before this version have none; #186 gives them one.
+- New query `GET /api/v2/invoices?customerId=<id>`: only the signed-in user's invoices with that id, newest first. A malformed or repeated value answers 400 `Invalid id format` (`validateInvoiceQueryInput`); an unknown or foreign id answers an empty list and makes no customer lookup. Without the parameter the list is unchanged.
+- New `isValidObjectId` in `utils/validators.js`: a string of exactly 24 hexadecimal characters, nothing else (no lists, objects or 12-character strings), with no new dependency.
+- New index `{ ownerId: 1, customerId: 1 }` on invoices, built with the others.
+- The frontend sends the id when an invoice is saved, and a profile lists its invoices with the filter instead of matching the company name, so a renamed customer keeps their invoices on their profile.
+- `GET /` now answers `version: "v2.3"`.

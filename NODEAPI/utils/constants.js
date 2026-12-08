@@ -71,6 +71,7 @@ const RESPONSE_MESSAGES = {
   INVOICE_NOT_FOUND: "Invoice not found",
   INVALID_REQUEST: "Invalid request data",
   INVALID_ID: "Invalid id format",
+  CUSTOMER_ID_INVALID: "A valid customer id is required",
   INVALID_DATE_OF_SERVICE: "Date of service must be a real date in YYYY-MM-DD format",
   INVOICE_NUMBER_REQUIRED: "Invoice number is required",
   STATE_REQUIRED: "State is required",

@@ -90,7 +90,7 @@ One controller per router: customerController.js, invoiceController.js, taxContr
 ### NODEAPI/models/
 - userModel.js: the User collection, one record per Entra `oid` (ADR-015)
 - customerModel.js: the Customer collection; `ownerId` (the User it belongs to), and the phone number is unique per owner
-- invoiceModel.js: the Invoice collection; `ownerId`, and the invoice number is unique per owner; an invoice stores a copy of the customer's fields, not a reference to the customer, and its money as integer cents with `lineItems`
+- invoiceModel.js: the Invoice collection; `ownerId`, and the invoice number is unique per owner; an invoice stores a copy of the customer's fields and the customer's `customerId`, which only finds a customer's invoices (ADR-008), and its money as integer cents with `lineItems`
 
 ### NODEAPI/middlewares/
 - authMiddleware.js: on every `/api/v2/` request, verifies the Entra access token (signature, issuer, audience, expiry, scope, `oid`) and sets `req.user.oid`; answers 401 `Sign-in required`, or 500 when its configuration or the key set is unavailable (ADR-014)

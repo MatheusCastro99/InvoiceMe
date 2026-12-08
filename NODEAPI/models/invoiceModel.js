@@ -27,6 +27,15 @@ const invoiceSchema = mongoose.Schema(
       immutable: true,
     },
 
+    // The customer this invoice was made for (ADR-008, #184). Used only to find a customer's invoices; the fields
+    // below are the copy taken when the invoice was saved. Not schema-required: invoices from before #184 have no id
+    // (#186 gives them one), and the validator requires it on every new invoice.
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      immutable: true,
+    },
+
     companyName: {
       type: String,
       required: [true, "Please enter Customer Name"],
@@ -133,6 +142,9 @@ invoiceSchema.index(
   { ownerId: 1, invoiceNumber: 1 },
   { unique: true, partialFilterExpression: { invoiceNumber: { $type: "string" } } }
 );
+
+// Lists one customer's invoices (GET /invoices?customerId=); leads with ownerId like the index above.
+invoiceSchema.index({ ownerId: 1, customerId: 1 });
 
 const InvoiceModel = mongoose.model("Invoice", invoiceSchema);
 

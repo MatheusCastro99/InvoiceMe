@@ -26,6 +26,7 @@ const validCustomer = {
 
 const validInvoice = {
   ...validCustomer,
+  customerId: new mongoose.Types.ObjectId().toString(),
   dateOfService: "2026-03-15",
   invoiceNumber: "INV-001",
   jobDescription: "Replace water heater",

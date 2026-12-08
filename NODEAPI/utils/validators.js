@@ -118,8 +118,15 @@ const validateCustomerData = (data) => {
   };
 };
 
+// An id as the API sends it: a string of exactly 24 hex characters. Arrays, objects and 12-character strings are refused.
+const isValidObjectId = (value) => typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
+
 const validateInvoiceData = (data) => {
   const errors = [];
+
+  if (!isValidObjectId(data.customerId)) {
+    errors.push(RESPONSE_MESSAGES.CUSTOMER_ID_INVALID);
+  }
 
   if (!data.companyName) {
     errors.push("Company name is required");
@@ -176,6 +183,20 @@ const validateInvoiceData = (data) => {
   };
 };
 
+// The query of GET /invoices: customerId, when present, must be a valid id
+const validateInvoiceQuery = (query) => {
+  const errors = [];
+
+  if (query.customerId !== undefined && !isValidObjectId(query.customerId)) {
+    errors.push(RESPONSE_MESSAGES.INVALID_ID);
+  }
+
+  return {
+    isValid: errors.length === 0,
+    errors,
+  };
+};
+
 module.exports = {
   validatePhoneNumber,
   normalizePhoneNumber,
@@ -188,7 +209,9 @@ module.exports = {
   isValidQuantity,
   isValidTaxRate,
   isKnownState,
+  isValidObjectId,
   validateCustomerData,
   validateInvoiceData,
+  validateInvoiceQuery,
   VALIDATION_PATTERNS,
 };

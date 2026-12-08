@@ -2,6 +2,7 @@
  * Characterization tests: /api/v2/invoices (list, create, delete).
  * invoiceNumber is required and unique within the user's invoices (#139, ADR-015); the unique index is built once for this file.
  * Money is integer cents and the server computes every figure (#140, ADR-012).
+ * Every new invoice names one of the user's customers by customerId (#184, ADR-008); the invoice keeps its own copy of the fields.
  */
 
 const mongoose = require("mongoose");
@@ -9,11 +10,16 @@ const request = require("./setup/authedRequest");
 const plainRequest = require("supertest");
 const app = require("../app");
 const InvoiceModel = require("../models/invoiceModel");
+const CustomerModel = require("../models/customerModel");
 const { RESPONSE_MESSAGES } = require("../utils/constants");
 const { testUserId } = require("./setup/testUser");
 const { signTestToken } = require("./setup/tokenHelper");
 
+// The id of a customer of the default test user, created before each test (see the beforeEach below)
+let customerId;
+
 const validInvoice = (overrides = {}) => ({
+  customerId,
   companyName: "Acme Plumbing",
   phoneNumber: "5551234567",
   companyEmail: "office@acme.example",
@@ -41,6 +47,13 @@ const computedFigures = {
 let ownerId;
 beforeEach(async () => {
   ownerId = await testUserId();
+  const customer = await CustomerModel.create({
+    ownerId,
+    companyName: "Acme Plumbing",
+    phoneNumber: "5551234567",
+    stateAddress: "CA",
+  });
+  customerId = customer.id;
 });
 
 // A row as it is stored by the model (what the list tests insert), owned by the test token's user
@@ -91,6 +104,78 @@ describe("GET /api/v2/invoices", () => {
   });
 });
 
+describe("GET /api/v2/invoices?customerId=", () => {
+  let otherCustomerId;
+
+  beforeEach(async () => {
+    otherCustomerId = (
+      await CustomerModel.create({ ownerId, companyName: "Other Co", phoneNumber: "5559990000", stateAddress: "CA" })
+    ).id;
+    await InvoiceModel.insertMany([
+      storedInvoice({ invoiceNumber: "A-OLD", createdAt: new Date("2026-01-01T00:00:00Z") }),
+      storedInvoice({ invoiceNumber: "B-OTHER", customerId: otherCustomerId, createdAt: new Date("2026-01-02T00:00:00Z") }),
+      storedInvoice({ invoiceNumber: "A-NEW", createdAt: new Date("2026-01-03T00:00:00Z") }),
+    ]);
+    // An invoice from before #184: it has no customerId at all
+    const { customerId: _none, ...noId } = storedInvoice({ invoiceNumber: "NO-ID" });
+    await InvoiceModel.collection.insertOne(noId);
+  });
+
+  it("answers only that customer's invoices, newest first, in the same answer shape", async () => {
+    const res = await request(app).get(`/api/v2/invoices?customerId=${customerId}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.count).toBe(2);
+    expect(res.body.data.map((i) => i.invoiceNumber)).toEqual(["A-NEW", "A-OLD"]);
+    expect(res.body.data.every((i) => i.customerId === customerId)).toBe(true);
+  });
+
+  it("answers the whole list, with the invoices that have no customerId, when there is no parameter", async () => {
+    const res = await request(app).get("/api/v2/invoices");
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(4);
+    expect(res.body.data.map((i) => i.invoiceNumber)).toContain("NO-ID");
+  });
+
+  it("answers an empty list for an id that no customer has", async () => {
+    const res = await request(app).get(`/api/v2/invoices?customerId=${unusedId()}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: [], count: 0 });
+  });
+
+  it.each([
+    ["a word", "abc"],
+    ["an empty value", ""],
+    ["a 12-character string", "abcdefghijkl"],
+    ["a 25-character string", "a".repeat(25)],
+  ])("answers 400 INVALID_ID for %s", async (_name, value) => {
+    const res = await request(app).get(`/api/v2/invoices?customerId=${value}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toContain(RESPONSE_MESSAGES.INVALID_ID);
+    expect(res.body.errors).toEqual([RESPONSE_MESSAGES.INVALID_ID]);
+  });
+
+  it("answers 400 when the parameter is repeated (an array, not an id)", async () => {
+    const res = await request(app).get(`/api/v2/invoices?customerId=${customerId}&customerId=${otherCustomerId}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([RESPONSE_MESSAGES.INVALID_ID]);
+  });
+
+  it("does not read an operator in the parameter: customerId[$ne]= is not a customerId", async () => {
+    const res = await request(app).get(`/api/v2/invoices?customerId[$ne]=${customerId}`);
+
+    // The simple query parser reads the whole text as a key of its own, so no filter on customerId is built from it
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(4);
+  });
+});
+
 describe("GET /api/v2/invoices with a row stored before dateOfService was a date", () => {
   it("answers 200 and the invoice, without breaking the list", async () => {
     await InvoiceModel.collection.insertOne({ ...storedInvoice(), dateOfService: "banana" });
@@ -136,6 +221,49 @@ describe("POST /api/v2/invoices", () => {
     expect(res.body.data).toMatchObject({ ...validInvoice(), ...computedFigures });
     expect(res.body.data._id).toBeDefined();
     expect(await InvoiceModel.countDocuments()).toBe(1);
+  });
+
+  it("stores the customerId and answers it", async () => {
+    const res = await post(validInvoice());
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.customerId).toBe(customerId);
+    const stored = await InvoiceModel.findById(res.body.data._id).lean();
+    expect(stored.customerId.toString()).toBe(customerId);
+  });
+
+  it("keeps the copy of the fields it was sent, not the customer's", async () => {
+    const res = await post(validInvoice({ companyName: "Written On The Invoice", phoneNumber: "5550001111" }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ companyName: "Written On The Invoice", phoneNumber: "5550001111" });
+  });
+
+  describe("the customer", () => {
+    it("answers 404 CUSTOMER_NOT_FOUND for an id that no customer has", async () => {
+      const res = await post(validInvoice({ customerId: unusedId() }));
+
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ success: false, message: RESPONSE_MESSAGES.CUSTOMER_NOT_FOUND, statusCode: 404 });
+      expect(await InvoiceModel.countDocuments()).toBe(0);
+    });
+
+    it("answers the same 404 for another user's customer as for a missing one", async () => {
+      const otherOwnerId = await testUserId("00000000-0000-4000-8000-000000000002");
+      const theirs = await CustomerModel.create({
+        ownerId: otherOwnerId,
+        companyName: "Theirs",
+        phoneNumber: "5558887777",
+        stateAddress: "CA",
+      });
+
+      const foreign = await post(validInvoice({ customerId: theirs.id }));
+      const missing = await post(validInvoice({ customerId: unusedId() }));
+
+      expect(foreign.status).toBe(404);
+      expect(foreign.body).toEqual(missing.body);
+      expect(await InvoiceModel.countDocuments()).toBe(0);
+    });
   });
 
   describe("money", () => {
@@ -285,6 +413,13 @@ describe("POST /api/v2/invoices", () => {
     const line = (overrides = {}) => ({ description: "Pipe", quantity: 1, unitPriceCents: 100, ...overrides });
 
     it.each([
+      ["a missing customerId", { customerId: undefined }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
+      ["a null customerId", { customerId: null }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
+      ["a customerId that is not an id", { customerId: "abc" }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
+      ["a 12-character customerId", { customerId: "abcdefghijkl" }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
+      ["a customerId that is a list", { customerId: [customerId] }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
+      ["a customerId that is an object", { customerId: { $ne: null } }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
+      ["a customerId that is a number", { customerId: 123456789012345678901234 }, RESPONSE_MESSAGES.CUSTOMER_ID_INVALID],
       ["a missing companyName", { companyName: undefined }, "Company name is required"],
       ["a missing phoneNumber", { phoneNumber: undefined }, "Phone number is required"],
       ["a badly formatted phoneNumber", { phoneNumber: "12345" }, "Invalid phone number format"],
@@ -336,6 +471,7 @@ describe("POST /api/v2/invoices", () => {
 
       expect(res.status).toBe(400);
       expect(res.body.errors).toEqual([
+        RESPONSE_MESSAGES.CUSTOMER_ID_INVALID,
         "Company name is required",
         "Phone number is required",
         "Date of service is required",
@@ -535,6 +671,7 @@ describe("invoice ownership (ADR-015)", () => {
   let otherOwnerId;
   let mine;
   let theirs;
+  let theirCustomer;
 
   const asSecondUser = async (method, path) =>
     plainRequest(app)[method](path).set("Authorization", `Bearer ${await signTestToken({ oid: SECOND_OID })}`);
@@ -542,7 +679,15 @@ describe("invoice ownership (ADR-015)", () => {
   beforeEach(async () => {
     otherOwnerId = await testUserId(SECOND_OID);
     mine = await InvoiceModel.create(storedInvoice({ invoiceNumber: "MINE-1" }));
-    theirs = await InvoiceModel.create(storedInvoice({ invoiceNumber: "THEIRS-1", ownerId: otherOwnerId }));
+    theirCustomer = await CustomerModel.create({
+      ownerId: otherOwnerId,
+      companyName: "Theirs",
+      phoneNumber: "5558887777",
+      stateAddress: "CA",
+    });
+    theirs = await InvoiceModel.create(
+      storedInvoice({ invoiceNumber: "THEIRS-1", ownerId: otherOwnerId, customerId: theirCustomer.id })
+    );
   });
 
   it("lists only the caller's invoices", async () => {
@@ -604,6 +749,18 @@ describe("invoice ownership (ADR-015)", () => {
     expect(await InvoiceModel.countDocuments({ invoiceNumber: "MINE-1" })).toBe(1);
   });
 
+  it("answers an empty list when the filter names a customer of another user", async () => {
+    // The other user can find their own invoice through their own customer's id ...
+    const theirList = await asSecondUser("get", `/api/v2/invoices?customerId=${theirCustomer.id}`);
+    expect(theirList.body.data.map((i) => i.invoiceNumber)).toEqual(["THEIRS-1"]);
+
+    // ... but the first user, with that same id, gets nothing, and the other user gets nothing for the first user's customer id
+    const mineWithTheirId = await request(app).get(`/api/v2/invoices?customerId=${theirCustomer.id}`);
+    expect(mineWithTheirId.body).toEqual({ success: true, data: [], count: 0 });
+    const theirsWithMyId = await asSecondUser("get", `/api/v2/invoices?customerId=${customerId}`);
+    expect(theirsWithMyId.body).toEqual({ success: true, data: [], count: 0 });
+  });
+
   it("ignores an ownerId in the body of a create: the stored owner is the caller", async () => {
     const res = await request(app)
       .post("/api/v2/invoices")
@@ -613,5 +770,40 @@ describe("invoice ownership (ADR-015)", () => {
     expect(res.body.data.ownerId).toBe(ownerId.toString());
     const stored = await InvoiceModel.findById(res.body.data._id);
     expect(stored.ownerId.toString()).toBe(ownerId.toString());
+  });
+});
+
+// The invoice keeps a copy of the customer's fields; the customerId only finds it (ADR-008)
+describe("an invoice after its customer changes", () => {
+  let invoiceId;
+
+  beforeEach(async () => {
+    const res = await request(app).post("/api/v2/invoices").send(validInvoice({ invoiceNumber: "INV-COPY" }));
+    invoiceId = res.body.data._id;
+  });
+
+  const listForCustomer = () => request(app).get(`/api/v2/invoices?customerId=${customerId}`);
+
+  it("is still listed for the customer after the customer is renamed, with its old companyName", async () => {
+    const renamed = await request(app)
+      .put(`/api/v2/customers/${customerId}`)
+      .send({ companyName: "New Name", phoneNumber: "5551234567", stateAddress: "CA" });
+    expect(renamed.status).toBe(200);
+
+    const res = await listForCustomer();
+
+    expect(res.body.count).toBe(1);
+    expect(res.body.data[0]).toMatchObject({ _id: invoiceId, companyName: "Acme Plumbing", customerId });
+  });
+
+  it("stays, with its customerId, after the customer is deleted", async () => {
+    const deleted = await request(app).delete(`/api/v2/customers/${customerId}`);
+    expect(deleted.status).toBe(200);
+
+    const stored = await InvoiceModel.findById(invoiceId).lean();
+    expect(stored).not.toBeNull();
+    expect(stored.customerId.toString()).toBe(customerId);
+    expect(stored.companyName).toBe("Acme Plumbing");
+    expect((await listForCustomer()).body.count).toBe(1);
   });
 });
