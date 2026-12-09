@@ -264,3 +264,13 @@ Currently, 5 states are available for auto tax calculation. They are:
 - `server.js` builds the new unique index (`BusinessModel.init()`) before the API takes requests.
 - The invoice PDF prints the profile in place of its placeholders (frontend); invoices keep no copy of it.
 - `GET /` now answers `version: "v2.4"`.
+
+## v2.5
+
+### Existing data goes to a first user (#186, ADR-015, ADR-008):
+
+- `npm run migrate:v2` now also moves a database from before Epic 3 to the multi-user shape, in the same run and with the same `--dry-run`, report and exit code. It needs `MIGRATION_OWNER_OID` (the first user's Entra `oid`; listed with no value in `.env.example`) and refuses to run without it. The report prints no oid and no stored value.
+- Ownership: it finds the `users` record for that oid, or creates it (a dry run only reports it), and gives its `_id` as `ownerId` to every unowned customer and invoice: one whose `ownerId` is missing, null, not an ObjectId, or names no user record. A record of any other user is never changed. The duplicate checks for phone and invoice numbers are now per owner. A phone or invoice number that clashes with the first user's own record, or that two unowned records store identically, is reported, the record stays unowned, and the index is blocked. Unowned records that only clash once normalized (different as typed) are given to the first user, reported, and block the index. While an old database-wide index still exists, a phone or invoice number change that would equal another record's value (under any owner) is reported and held back, so no write fails; the record's other changes still happen, and a later run converts the value once the old index is dropped.
+- Customer ids: an invoice with no `customerId` gets the id of the one customer of the same owner whose phone number (as 10 digits) equals the invoice's. A company name that differs still links and is listed as a notice; an invoice with no matching customer, or with more than one, is listed as a notice and keeps no id. Notices do not change the exit code.
+- Indexes: the old database-wide unique indexes (a unique index on exactly `{ phoneNumber: 1 }` on customers, or `{ invoiceNumber: 1 }` on invoices, whatever its name) are dropped once the per-owner index on that collection exists. A blocked per-owner index keeps the old one in place, and the report says so; a dry run reports "would drop".
+- `GET /` now answers `version: "v2.5"`.

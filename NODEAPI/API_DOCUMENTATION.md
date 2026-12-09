@@ -1,6 +1,6 @@
 # InvoiceMe API Documentation
 
-## API Version: v2.4
+## API Version: v2.5
 
 ### Base URL
 
@@ -177,7 +177,7 @@ All endpoints return JSON responses with the following structure:
 
 **Error Response (409 - Duplicate):**
 
-The phone number is compared as its 10 digits, so `"(555) 123-4567"` and `"5551234567"` are the same number. Customers stored before v1.23 keep the number as it was typed, and are matched only once their numbers are normalized, which `npm run migrate:v2` does (see "Migrating a database from before v2.0" in `Docs/README.md`). The number only has to be unique among the signed-in user's own customers: another user can have a customer with the same number. The database also refuses a duplicate within one user (a unique index on the owner and the number); a duplicate that reaches it answers 409 `A record with this value already exists`.
+The phone number is compared as its 10 digits, so `"(555) 123-4567"` and `"5551234567"` are the same number. Customers stored before v1.23 keep the number as it was typed, and are matched only once their numbers are normalized, which `npm run migrate:v2` does (see "Migrating a database from before v2.5" in `Docs/README.md`). The number only has to be unique among the signed-in user's own customers: another user can have a customer with the same number. The database also refuses a duplicate within one user (a unique index on the owner and the number); a duplicate that reaches it answers 409 `A record with this value already exists`.
 
 ```json
 {
@@ -258,7 +258,7 @@ The body is validated like Create Customer: `companyName` and `phoneNumber` are 
 
 **Query parameters:**
 
-- `customerId` (optional): the id of a customer. Only the signed-in user's invoices saved with that customer id are returned, newest first, in the same answer shape. A value that is not a valid id (anything but 24 hexadecimal characters, or the parameter given twice) answers 400 `Invalid id format`. An id that no customer has, or that belongs to another user's customer, matches nothing and answers an empty list (`"data": []`, `"count": 0`); the filter does not look the customer up. Without the parameter, the list is every one of the user's invoices, as before. Invoices stored before v2.3 have no `customerId` and are not returned by the filter (#186 gives them one).
+- `customerId` (optional): the id of a customer. Only the signed-in user's invoices saved with that customer id are returned, newest first, in the same answer shape. A value that is not a valid id (anything but 24 hexadecimal characters, or the parameter given twice) answers 400 `Invalid id format`. An id that no customer has, or that belongs to another user's customer, matches nothing and answers an empty list (`"data": []`, `"count": 0`); the filter does not look the customer up. Without the parameter, the list is every one of the user's invoices, as before. Invoices stored before v2.3 have no `customerId` and are not returned by the filter, until `npm run migrate:v2` links them to the customer with the same phone number (an invoice that matches no customer, or more than one, keeps none).
 
 **Response:**
 
@@ -289,7 +289,7 @@ The body is validated like Create Customer: `companyName` and `phoneNumber` are 
 }
 ```
 
-Every money amount is an integer number of cents (ADR-012): `106250` is $1,062.50. `taxRate` is a percentage (`6.25` is 6.25%). An invoice stored before v1.26 keeps its old dollar fields (`finalPrice`, `subtotal`, `tableData`) as they were and has none of the cents fields, until `npm run migrate:v2` converts it (see "Migrating a database from before v2.0" in `Docs/README.md`).
+Every money amount is an integer number of cents (ADR-012): `106250` is $1,062.50. `taxRate` is a percentage (`6.25` is 6.25%). An invoice stored before v1.26 keeps its old dollar fields (`finalPrice`, `subtotal`, `tableData`) as they were and has none of the cents fields, until `npm run migrate:v2` converts it (see "Migrating a database from before v2.5" in `Docs/README.md`).
 
 ---
 
@@ -329,7 +329,7 @@ The server computes every figure. With the lines above in IL (6.25%), the answer
 - `customerId` (required): the id of one of the signed-in user's customers, as a string of 24 hexadecimal characters. A missing value, or one that is not an id (a list, an object, a number, a shorter string), answers 400 `A valid customer id is required`. An id that no customer has, or that belongs to another user, answers 404 `Customer not found`, the same for both. The invoice stores the id only so that the customer's invoices can be found (`GET /invoices?customerId=`); it never changes afterwards. The fields below are still a copy of the customer's fields taken when the invoice is saved, so renaming or deleting the customer later leaves the invoice, its fields and its `customerId` as they were (ADR-008)
 - `companyName` (required): String
 - `phoneNumber` (required): String, valid US phone format
-- `dateOfService` (required): a real calendar date written `YYYY-MM-DD` (a string; `10/27/2026`, `2026-02-30` and a number are refused with 400 `Date of service must be a real date in YYYY-MM-DD format`). It is stored as a date at UTC midnight and every answer that returns an invoice (list, create, delete) sends it back as `YYYY-MM-DD`, whatever the server's time zone. An invoice stored before v1.24 with a non-date value in this field still lists, but its answer leaves out `dateOfService`, until `npm run migrate:v2` converts it (see "Migrating a database from before v2.0" in `Docs/README.md`). A value stored as `MM/DD/YYYY` before v1.24 is read in the server's local time and can come back a day off, until `npm run migrate:v2` converts it
+- `dateOfService` (required): a real calendar date written `YYYY-MM-DD` (a string; `10/27/2026`, `2026-02-30` and a number are refused with 400 `Date of service must be a real date in YYYY-MM-DD format`). It is stored as a date at UTC midnight and every answer that returns an invoice (list, create, delete) sends it back as `YYYY-MM-DD`, whatever the server's time zone. An invoice stored before v1.24 with a non-date value in this field still lists, but its answer leaves out `dateOfService`, until `npm run migrate:v2` converts it (see "Migrating a database from before v2.5" in `Docs/README.md`). A value stored as `MM/DD/YYYY` before v1.24 is read in the server's local time and can come back a day off, until `npm run migrate:v2` converts it
 - `invoiceNumber` (required): a non-blank string (a missing, blank or non-string value is refused with 400 `Invoice number is required`). It is stored trimmed and must be unique among the signed-in user's own invoices (another user can use the same number): the comparison is an exact match on the trimmed value, so `"INV-001"` and `" INV-001 "` are the same number, and `"042"` and `"42"` are different. A number that another of the user's invoices already has answers 409 `A record with this value already exists`. Invoices stored before v1.25 without a number are kept as they are and do not collide with each other
 - `stateAddress` (required): a state code in the tax table (`CA`, `NY`, ...), exactly as written: a missing value answers 400 `State is required`, an unknown one (including `DC` and lowercase) 400 `State must be a valid state code`. The server takes the tax rate from it
 - `lineItems` (optional list): each line is `{ description, quantity, unitPriceCents }`. `description` is a non-blank string (stored trimmed); `quantity` is a JSON number above 0 with at most 2 decimals; `unitPriceCents` is an integer of 0 or more. A line that fails answers 400 with `Each line item needs a description`, `Each line item quantity must be more than 0, with at most 2 decimals` or `Each line item price must be a whole number of cents, 0 or more`
@@ -681,7 +681,11 @@ console.log(data.data.taxRate); // 7.25
 
 The full history is in [`VersionLog.md`](./VersionLog.md).
 
-### v2.4 (Current)
+### v2.5 (Current)
+
+- No endpoint changes. `npm run migrate:v2` also gives the data stored before the multi-user versions to a first user (`MIGRATION_OWNER_OID`), links old invoices to their customers by phone number and replaces the database-wide unique indexes (see "Migrating a database from before v2.5" in `Docs/README.md`).
+
+### v2.4
 
 - Each user has one business profile: `GET /business` (`profile` is `null` with none; `showWelcome` is `true` until the user saves or skips), `PUT /business` (creates or replaces; business name and phone required; payment methods from a fixed list) and `POST /business/skip`. The invoice PDF prints the profile (#185, ADR-015).
 
@@ -701,7 +705,7 @@ The full history is in [`VersionLog.md`](./VersionLog.md).
 ### v2.0
 
 - Every path is now under `/api/v2/`; the version 1 paths are gone, with no alias.
-- Data stored before v2.0 is converted once by `npm run migrate:v2` (see "Migrating a database from before v2.0" in `Docs/README.md`).
+- Data stored before v2.0 is converted once by `npm run migrate:v2` (see "Migrating a database from before v2.5" in `Docs/README.md`).
 
 ### v1.0
 
