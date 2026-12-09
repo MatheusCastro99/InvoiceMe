@@ -207,7 +207,7 @@ Currently, 5 states are available for auto tax calculation. They are:
 
 ### Migration of data stored before v2.0:
 
-- `npm run migrate:v2` (`NODEAPI/scripts/v2Migration.js`) converts an existing database once; `-- --dry-run` lists everything and writes nothing. The procedure (stop the API, `mongodump`, dry run, run, check, restore) is in "Migrating a database from before v2.0" in `Docs/README.md`.
+- `npm run migrate:v2` (`NODEAPI/scripts/v2Migration.js`) converts an existing database once; `-- --dry-run` lists everything and writes nothing. The procedure (stop the API, `mongodump`, dry run, run, check, restore) is in "Migrating a database from before v2.5" in `Docs/README.md`.
 - Customers: phone numbers become their 10 digits.
 - Invoices: `dateOfService` (`MM/DD/YYYY` or `MMDDYYYY`) becomes a Date at UTC midnight; `invoiceNumber` is trimmed; the money is recomputed by today's rules into `lineItems`, `subtotalCents`, `taxCents`, `finalPriceCents` and `taxRate` (the stored rate, or the state's when it has none), and `finalPrice`, `subtotal` and `tableData` are removed. An invoice with no line rows keeps its stored subtotal and has `lineItems: []`.
 - A final price can change by a cent or more, because the old rows were computed in floating point; each invoice whose final price changes is listed as a notice.

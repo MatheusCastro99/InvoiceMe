@@ -40,7 +40,7 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
 - The new screens follow the palette and tokens of Epic 5, agreed in `UI_Guidelines.md` before they are built.
 - The owner's walk-through against a real Entra tenant, not yet run: sign up, sign in, open every page, let a session expire (the app returns to the sign-in page with its message), and sign out. The checks run without a tenant (dev signer, signed-out screens), so this is the one check of the real sign-in.
 
-## Epic 3: Multiple users (data ownership)
+## Epic 3: Multiple users (data ownership) ([#181](https://github.com/MatheusCastro99/InvoiceMe/issues/181)) [CONCLUDED]
 
 - Every customer and invoice belongs to one user; every query is scoped to the signed-in user.
 - Uniqueness becomes per user: a customer's phone number and an invoice number are unique within one user's data, not across the database.
@@ -74,5 +74,4 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
 
 ## Deferred from the bug backlog ([#153](https://github.com/MatheusCastro99/InvoiceMe/issues/153))
 
-- A renamed customer's older invoices drop off their profile, because invoices store only a copied customer name. Planned in Epic 3.
 - A saved invoice can't be updated in place: there is no update endpoint, so "Edit Invoice" makes a copy that must take a new invoice number. Add an update endpoint and use it from the edit flow.

@@ -37,7 +37,7 @@ Rules:
 Status: Accepted, current
 
 ### ADR-003
-The server's validators in `NODEAPI/utils/validators.js` are the source of truth for what a valid customer or invoice is.
+The server's validators in `NODEAPI/utils/validators.js` are the source of truth for what a valid customer, invoice or business profile is.
 
 Reason:
 - Only the server's check protects what is stored.
@@ -204,7 +204,7 @@ Status: Accepted, pending (the owner's walk-through against a real Entra tenant)
 Every customer and invoice belongs to one user, and the API reads, changes and deletes only the signed-in user's own records. A user is a record in a local `users` collection, found or created from the token's `oid` (ADR-014); records name their owner by that record's id.
 
 Reason:
-- Epic 3 opens the app to more than one business, and today every signed-in user sees all the data.
+- Epic 3 opens the app to more than one business; before it, every signed-in user saw all the data.
 - A local user record keeps the data's keys independent of the sign-in provider: a tenant or provider change rewrites one field per user, not every record.
 
 Options considered (as put to the owner on 2026-12-07; the chosen one is marked):
@@ -226,7 +226,7 @@ Rules:
 - The migration's first user is named by `MIGRATION_OWNER_OID`, an environment variable holding that user's `oid`, listed with no value in `NODEAPI/.env.example` (ADR-007). The script finds or creates that user record and gives it the unowned data.
 
 Consequences:
-- Until #186 runs, a database created before Epic 3 shows no data to any user and keeps its database-wide unique indexes.
+- Until `npm run migrate:v2` runs on it, a database created before Epic 3 shows no data to any user and keeps its database-wide unique indexes.
 - Each `/api/v2/` request makes one more indexed query.
 - Epic 6's account deletion and data export work by the user's id.
 

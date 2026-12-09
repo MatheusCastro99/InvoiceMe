@@ -24,7 +24,7 @@ The structure and the key files are in [Architecture Design](../Harness_Config/C
 
 ### Customers
 - List the customers
-- Add a customer: the form requires company name, phone, email and ZIP; the API requires only company name and phone. A phone number belongs to one customer only.
+- Add a customer: the form requires company name, phone, email and ZIP; the API requires only company name and phone. A phone number belongs to one of the user's customers only.
 - Edit and delete a customer
 - Open a customer's profile, with their invoices
 
@@ -38,7 +38,10 @@ The structure and the key files are in [Architecture Design](../Harness_Config/C
 - Sign up, sign in and sign out with Microsoft Entra External ID; every page needs a signed-in user, and the API refuses any request without a valid access token
 - A signed-out visitor lands on the sign-in page; an ended session is explained there, and signing in again returns to the page they asked for
 
+### Your business and your data
+- Each signed-in user sees and changes only their own customers, invoices and business profile
+- Business profile: business name, phone, email, address and payment methods. It is offered after the first sign-in (it can be skipped) and printed on the invoice PDF
+
 ## Not built
 
 - Editing a saved invoice
-- Data owned per user: every signed-in user still sees the same customers and invoices
