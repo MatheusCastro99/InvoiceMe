@@ -27,31 +27,29 @@ const CARDS_PER_PAGE = 20;
 //TABLE DESCRIPTION / INVOICE PAGE: ADD A DISCOUNT OPTION (% OFF THE SUBTOTAL)
 
 const HomePage = () => {
-  const [isLoading, setIsLoading] = useState(false);
+  // The first paint waits for the customers, so "There is no customer" never shows before they arrive
+  const [customersLoading, setCustomersLoading] = useState(true);
   const [customers, setCustomers] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [cardPage, setCardPage] = useState(1);
 
   const getCustomers = async () => {
     try {
-      setIsLoading(true);
+      setCustomersLoading(true);
       setCustomers(await fetchAllCustomers());
-      setIsLoading(false);
+      setCustomersLoading(false);
     } catch (error) {
       toast.error(error.message);
-      setIsLoading(false);
+      setCustomersLoading(false);
     }
   };
 
   const getInvoices = async() => {
       try {
-          setIsLoading(true);
           const response = await axios.get(API_ENDPOINTS.INVOICES.LIST);
               setInvoices(response.data.data || response.data);
-          setIsLoading(false);
         } catch (error) {
           toast.error(error.message);
-          setIsLoading(false);
         }
   }
 
@@ -96,7 +94,7 @@ const HomePage = () => {
       </Divider>
       <div className="companyCard">
         <div className="grid grid-cols-2 lg:grid-cols-4 flex gap-4 mt-5">
-          {isLoading ? (
+          {customersLoading ? (
             "Loading"
           ) : (
             <>
@@ -120,7 +118,7 @@ const HomePage = () => {
             </>
           )}
         </div>
-        {!isLoading && customers.length > CARDS_PER_PAGE && (
+        {!customersLoading && customers.length > CARDS_PER_PAGE && (
           <div className="flex justify-center mt-5">
             <Pagination
               count={pageCount}
