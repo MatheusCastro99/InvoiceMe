@@ -436,7 +436,7 @@ Use your own connection string in place of the placeholders below, and keep it o
    npm run migrate:v2 -- --dry-run
    ```
 
-   `MONGO_URL` and `MIGRATION_OWNER_OID` come from `NODEAPI/.env` or the environment; without either the script refuses to run. It prints the host and database it will use, never the credentials. Fix each problem by hand, for example two customers with the same phone number or two invoices with the same number, and run the dry run again. It exits 0 only when nothing is reported as a problem, the per-owner indexes can be built and the old ones can be dropped. Notices do not change the exit code.
+   `MONGO_URL` and `MIGRATION_OWNER_OID` come from `NODEAPI/.env` or the environment; without either the script refuses to run. It prints the host and database it will use, never the credentials. Fix each problem by hand, for example two customers with the same phone number or two invoices with the same number, and run the dry run again. A record that clashes with one the first user already owns, or with an identical copy of itself, stays unowned until you fix it. A phone or invoice number that would equal another record's value, while the old index still exists, is held back and listed: run the migration again once the old index is dropped and it converts. It exits 0 only when nothing is reported as a problem, the per-owner indexes can be built and the old ones can be dropped. Notices do not change the exit code.
 5. **Run.**
 
    ```bash

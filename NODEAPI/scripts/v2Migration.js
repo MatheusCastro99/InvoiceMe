@@ -76,13 +76,46 @@ const hasDuplicates = (keys) => new Set(keys).size < keys.length;
 
 const TEN_DIGITS = /^\d{10}$/;
 
+// While the old database-wide unique index exists, a write that gives a record the value another record stores
+// (under any owner) fails with error 11000. So a value change that would do that is reported and held back: the
+// record keeps its value for now, its other concerns still convert, and a later run (once the old index is
+// dropped) converts the value. `proposed` maps each record to the value this run would write; held-back ones leave it.
+const holdBackClashes = (docs, field, proposed, collection, noun, how, result) => {
+  const stored = (doc) => proposed.get(doc) ?? doc[field];
+  const byValue = new Map();
+  for (const doc of docs) {
+    if (typeof doc[field] !== "string") continue;
+    const value = stored(doc);
+    if (!byValue.has(value)) byValue.set(value, []);
+    byValue.get(value).push(doc);
+  }
+  for (const doc of [...proposed.keys()]) {
+    const clash = byValue.get(proposed.get(doc)).filter((other) => other !== doc);
+    if (clash.length === 0) continue;
+    result.problems.push({
+      collection,
+      _id: idOf(doc),
+      reason: `${field} once ${how} would be the same as ${noun} ${clash.map(idOf).join(", ")}, and the old unique index is still in place; run again once it is dropped`,
+    });
+    proposed.delete(doc);
+  }
+};
+
+// Whether a record of a clash group (same final owner, same value) stays unowned: only when the group holds a
+// record the first user already owns, or another member stores the identical raw value (moving both could break an
+// existing per-owner index). Any other unowned member goes to the first user, and the clash is still reported.
+const staysUnowned = (doc, group, ownership, field) =>
+  ownership.isUnowned(doc) &&
+  (group.some((member) => !ownership.isUnowned(member)) ||
+    group.some((member) => member !== doc && member[field] === doc[field]));
+
 // Customers: phone numbers as digits, and the first user as owner. A customer whose (owner, phone) is shared is
-// reported and left as it is, and stays unowned when it was. Returns the writes, the (owner, phone) key of every
-// customer (what the unique index will see), and the customers an invoice can be linked to.
-const planCustomers = (customers, ownership, firstUserId, result) => {
+// reported and left as it is (see staysUnowned for who keeps no owner). Returns the writes, the (owner, phone) key
+// of every customer (what the unique index will see), and the customers an invoice can be linked to.
+const planCustomers = (customers, ownership, firstUserId, oldIndexExists, result) => {
   const newPhones = new Map();
   const finals = new Map(customers.map((doc) => [doc, doc.phoneNumber]));
-  const shared = new Set();
+  const unowned = new Set();
   const groups = new Map();
 
   for (const doc of customers) {
@@ -109,7 +142,7 @@ const planCustomers = (customers, ownership, firstUserId, result) => {
     if (group.length > 1) {
       for (const { doc, digits } of members) {
         finals.set(doc, digits); // left as it is, but the index cannot be built on these
-        shared.add(doc);
+        if (staysUnowned(doc, group, ownership, "phoneNumber")) unowned.add(doc);
         result.problems.push({
           collection: "customers",
           _id: idOf(doc),
@@ -125,12 +158,14 @@ const planCustomers = (customers, ownership, firstUserId, result) => {
     }
   }
 
+  if (oldIndexExists) holdBackClashes(customers, "phoneNumber", newPhones, "customers", "customer", "normalized", result);
+
   const ops = [];
   const linkable = [];
   for (const doc of customers) {
     const $set = {};
     const fields = [];
-    const leftUnowned = ownership.isUnowned(doc) && shared.has(doc);
+    const leftUnowned = unowned.has(doc);
     if (ownership.isUnowned(doc) && !leftUnowned) {
       $set.ownerId = firstUserId;
       fields.push("ownerId");
@@ -156,13 +191,13 @@ const planCustomers = (customers, ownership, firstUserId, result) => {
   };
 };
 
-// Invoices, invoiceNumber: trimmed, unless equal numbers of one owner remain (those are reported and left, and an
-// unowned one stays unowned). Returns each invoice's new number (when it changes), the invoices left alone, and the
-// (owner, number) key of every invoice that has a number (what the partial unique index will see).
-const planInvoiceNumbers = (invoices, ownership, result) => {
+// Invoices, invoiceNumber: trimmed, unless equal numbers of one owner remain (those are reported and left; see
+// staysUnowned for who keeps no owner). Returns each invoice's new number (when it changes), the invoices that stay
+// unowned, and the (owner, number) key of every invoice that has a number (what the partial unique index will see).
+const planInvoiceNumbers = (invoices, ownership, oldIndexExists, result) => {
   const newNumbers = new Map();
   const finals = new Map();
-  const shared = new Set();
+  const unowned = new Set();
   const groups = new Map();
 
   for (const doc of invoices) {
@@ -186,7 +221,7 @@ const planInvoiceNumbers = (invoices, ownership, result) => {
     if (group.length > 1) {
       for (const { doc, trimmed } of members) {
         finals.set(doc, trimmed); // left as it is, but the index cannot be built on these
-        shared.add(doc);
+        if (staysUnowned(doc, group, ownership, "invoiceNumber")) unowned.add(doc);
         result.problems.push({
           collection: "invoices",
           _id: idOf(doc),
@@ -204,9 +239,11 @@ const planInvoiceNumbers = (invoices, ownership, result) => {
     }
   }
 
+  if (oldIndexExists) holdBackClashes(invoices, "invoiceNumber", newNumbers, "invoices", "invoice", "trimmed", result);
+
   return {
     newNumbers,
-    shared,
+    unowned,
     indexKeys: [...finals].map(([doc, value]) => indexKey(ownership.finalOwner(doc), value)),
   };
 };
@@ -347,8 +384,8 @@ const planCustomerLink = (doc, owner, linkable, result) => {
   return customer._id;
 };
 
-const planInvoices = (invoices, ownership, firstUserId, linkable, result) => {
-  const { newNumbers, shared, indexKeys } = planInvoiceNumbers(invoices, ownership, result);
+const planInvoices = (invoices, ownership, firstUserId, linkable, oldIndexExists, result) => {
+  const { newNumbers, unowned, indexKeys } = planInvoiceNumbers(invoices, ownership, oldIndexExists, result);
   const ops = [];
 
   for (const doc of invoices) {
@@ -356,7 +393,7 @@ const planInvoices = (invoices, ownership, firstUserId, linkable, result) => {
     const $unset = {};
     const fields = [];
     const id = idOf(doc);
-    const leftUnowned = ownership.isUnowned(doc) && shared.has(doc);
+    const leftUnowned = unowned.has(doc);
 
     if (ownership.isUnowned(doc) && !leftUnowned) {
       $set.ownerId = firstUserId;
@@ -445,8 +482,7 @@ const findOldIndex = async (Model, key) => {
 
 // Drops the old index, but only once the per-owner one exists (or, in a dry run, can be built): a failed build
 // must not leave the collection without uniqueness. Returns null when there is no old index.
-const planOldIndexDrop = async (Model, collection, key, perOwner, dryRun) => {
-  const old = await findOldIndex(Model, key);
+const planOldIndexDrop = async (Model, collection, old, perOwner, dryRun) => {
   if (!old) return null;
   const entry = { collection, name: old.name };
   if (!["exists", "built", "buildable"].includes(perOwner.status)) {
@@ -520,8 +556,12 @@ const migrate = async ({ dryRun = false, ownerOid, log = () => {} } = {}) => {
   const customers = await CustomerModel.collection.find({}).toArray();
   const invoices = await InvoiceModel.collection.find({}).toArray();
 
-  const customerPlan = planCustomers(customers, ownership, firstUserId, result);
-  const invoicePlan = planInvoices(invoices, ownership, firstUserId, customerPlan.linkable, result);
+  // Found before planning: while an old index exists, the values written below must not clash across owners
+  const oldCustomerIndex = await findOldIndex(CustomerModel, { phoneNumber: 1 });
+  const oldInvoiceIndex = await findOldIndex(InvoiceModel, { invoiceNumber: 1 });
+
+  const customerPlan = planCustomers(customers, ownership, firstUserId, Boolean(oldCustomerIndex), result);
+  const invoicePlan = planInvoices(invoices, ownership, firstUserId, customerPlan.linkable, Boolean(oldInvoiceIndex), result);
 
   if (!dryRun) {
     if (customerPlan.ops.length > 0) await CustomerModel.collection.bulkWrite(customerPlan.ops, { ordered: false });
@@ -533,8 +573,8 @@ const migrate = async ({ dryRun = false, ownerOid, log = () => {} } = {}) => {
   result.indexes.push(customerIndex, invoiceIndex);
 
   const oldIndexes = [
-    await planOldIndexDrop(CustomerModel, "customers", { phoneNumber: 1 }, customerIndex, dryRun),
-    await planOldIndexDrop(InvoiceModel, "invoices", { invoiceNumber: 1 }, invoiceIndex, dryRun),
+    await planOldIndexDrop(CustomerModel, "customers", oldCustomerIndex, customerIndex, dryRun),
+    await planOldIndexDrop(InvoiceModel, "invoices", oldInvoiceIndex, invoiceIndex, dryRun),
   ];
   result.indexes.push(...oldIndexes.filter(Boolean));
 

@@ -900,6 +900,152 @@ describe("the old unique indexes", () => {
   });
 });
 
+describe("while an old database-wide index still exists", () => {
+  const changeFields = (result, doc) =>
+    result.changes.filter((c) => c._id === String(doc._id)).flatMap((c) => c.fields);
+
+  it("holds back a customer phone that would equal another owner's, so the write cannot fail, and converts it once the old index is gone", async () => {
+    await oldIndexes();
+    const other = await testUserId(OTHER_OID);
+    const theirs = oldCustomer({ ownerId: other, phoneNumber: "5551234567" });
+    const stray = oldCustomer({ ...unowned, phoneNumber: "(555) 123-4567" });
+    await insert([theirs, stray], []);
+    const before = await snapshot();
+
+    const dry = await migrate({ dryRun: true });
+    expect(await snapshot()).toEqual(before);
+    const expected = [`phoneNumber once normalized would be the same as customer ${theirs._id}, and the old unique index is still in place; run again once it is dropped`];
+    expect(reasonsFor(dry, stray)).toEqual(expected);
+
+    const real = await migrate();
+
+    expect(reasonsFor(real, stray)).toEqual(expected);
+    expect(real.problems).toEqual(dry.problems);
+    const stored = await customerOf(stray);
+    expect(stored.ownerId).toEqual(firstUser);
+    expect(stored.phoneNumber).toBe("(555) 123-4567");
+    expect(changeFields(real, stray)).toEqual(["ownerId"]);
+    expect(real.indexes).toContainEqual({ collection: "customers", name: "ownerId_1_phoneNumber_1", status: "built" });
+    expect(real.indexes).toContainEqual({ collection: "customers", name: "phoneNumber_1", status: "dropped" });
+    expect(exitCodeFor(real)).toBe(1);
+
+    // Once the old index is gone the value converts, and then nothing is left to do
+    const second = await migrate();
+    expect(second.problems).toEqual([]);
+    expect(second.changes).toEqual([{ collection: "customers", _id: String(stray._id), fields: ["phoneNumber"] }]);
+    expect((await customerOf(stray)).phoneNumber).toBe("5551234567");
+    expect(exitCodeFor(second)).toBe(0);
+    expect((await migrate()).changes).toEqual([]);
+  });
+
+  it("holds back an invoice number that would equal another owner's, and keeps its other conversions", async () => {
+    await oldIndexes();
+    const other = await testUserId(OTHER_OID);
+    const theirs = currentInvoice({ ownerId: other, invoiceNumber: "INV-1" });
+    const stray = oldInvoice({ ...unowned, invoiceNumber: " INV-1 " });
+    await insert([], [theirs, stray]);
+
+    const dry = await migrate({ dryRun: true });
+    const real = await migrate();
+
+    const expected = [`invoiceNumber once trimmed would be the same as invoice ${theirs._id}, and the old unique index is still in place; run again once it is dropped`];
+    expect(reasonsFor(dry, stray)).toEqual(expected);
+    expect(reasonsFor(real, stray)).toEqual(expected);
+    const stored = await invoiceOf(stray);
+    expect(stored.invoiceNumber).toBe(" INV-1 ");
+    expect(stored.ownerId).toEqual(firstUser);
+    expect(stored.finalPriceCents).toBe(85800);
+    expect(real.indexes).toContainEqual({ collection: "invoices", name: "legacy_invoice_number", status: "dropped" });
+
+    const second = await migrate();
+    expect(second.problems).toEqual([]);
+    expect(changeFields(second, stray)).toEqual(["invoiceNumber"]);
+    expect((await invoiceOf(stray)).invoiceNumber).toBe("INV-1");
+  });
+
+  it("holds back two values that would become equal, and a value that would equal one left as it is", async () => {
+    await oldIndexes();
+    const a = oldCustomer({ phoneNumber: "(555) 111-2222" });
+    const b = oldCustomer({ phoneNumber: "555.111.2222", ownerId: await testUserId(OTHER_OID) });
+    await insert([a, b], []);
+
+    const result = await migrate();
+
+    expect(reasonsFor(result, a)).toHaveLength(1);
+    expect(reasonsFor(result, b)).toHaveLength(1);
+    expect((await customerOf(a)).phoneNumber).toBe("(555) 111-2222");
+    expect((await customerOf(b)).phoneNumber).toBe("555.111.2222");
+  });
+
+  it("does not hold anything back when no old index exists", async () => {
+    const other = await testUserId(OTHER_OID);
+    const theirs = oldCustomer({ ownerId: other, phoneNumber: "5551234567" });
+    const stray = oldCustomer({ ...unowned, phoneNumber: "(555) 123-4567" });
+    await insert([theirs, stray], []);
+
+    const result = await migrate();
+
+    expect(result.problems).toEqual([]);
+    expect((await customerOf(stray)).phoneNumber).toBe("5551234567");
+  });
+});
+
+describe("records that clash only with each other", () => {
+  it("customers with different raw phones that normalize alike are both given to the first user, reported, and block the index", async () => {
+    await oldIndexes();
+    const a = oldCustomer({ ...unowned, phoneNumber: "(555) 123-4567" });
+    const b = oldCustomer({ ...unowned, phoneNumber: "555.123.4567" });
+    const invoice = currentInvoice({ customerId: undefined, phoneNumber: "5551234567" });
+    await insert([a, b], [invoice]);
+
+    const result = await migrate();
+
+    expect((await customerOf(a)).ownerId).toEqual(firstUser);
+    expect((await customerOf(b)).ownerId).toEqual(firstUser);
+    expect((await customerOf(a)).phoneNumber).toBe("(555) 123-4567");
+    expect(reasonsFor(result, a)).toEqual([`phoneNumber is the same as customer ${b._id} once normalized`]);
+    expect(reasonsFor(result, b)).toEqual([`phoneNumber is the same as customer ${a._id} once normalized`]);
+    expect(indexOf(result, "customers").status).toBe("blocked");
+    expect(result.indexes).toContainEqual(expect.objectContaining({ name: "phoneNumber_1", status: "kept" }));
+    expect(noticesFor(result, invoice)).toEqual(["more than one customer matches the phone number, so it keeps no customer id"]);
+    expect((await invoiceOf(invoice)).customerId).toBeNull();
+    expect(exitCodeFor(result)).toBe(1);
+  });
+
+  it("invoices with numbers that trim alike are both given to the first user and reported", async () => {
+    const a = currentInvoice({ ...unowned, invoiceNumber: "INV-1" });
+    const b = currentInvoice({ ...unowned, invoiceNumber: "INV-1 " });
+    await insert([], [a, b]);
+
+    const result = await migrate();
+
+    expect((await invoiceOf(a)).ownerId).toEqual(firstUser);
+    expect((await invoiceOf(b)).ownerId).toEqual(firstUser);
+    expect(reasonsFor(result, a)).toHaveLength(1);
+    expect(reasonsFor(result, b)).toHaveLength(1);
+    expect(indexOf(result, "invoices").status).toBe("blocked");
+  });
+
+  it("records with the identical raw value stay unowned, as the index could not take them together", async () => {
+    const a = oldCustomer({ ...unowned, phoneNumber: "(555) 123-4567" });
+    const b = oldCustomer({ ...unowned, phoneNumber: "(555) 123-4567" });
+    const c = oldCustomer({ ...unowned, phoneNumber: "555.123.4567" });
+    const x = currentInvoice({ ...unowned, invoiceNumber: "INV-1" });
+    const y = currentInvoice({ ...unowned, invoiceNumber: "INV-1" });
+    await insert([a, b, c], [x, y]);
+
+    const result = await migrate();
+
+    expect((await customerOf(a)).ownerId).toBeNull();
+    expect((await customerOf(b)).ownerId).toBeNull();
+    expect((await customerOf(c)).ownerId).toEqual(firstUser);
+    expect((await invoiceOf(x)).ownerId).toBeNull();
+    expect((await invoiceOf(y)).ownerId).toBeNull();
+    expect(reasonsFor(result, a)).toHaveLength(1);
+    expect(exitCodeFor(result)).toBe(1);
+  });
+});
+
 describe("a whole pre-epic database", () => {
   const seed = async () => {
     await oldIndexes();
@@ -960,6 +1106,22 @@ describe("a whole pre-epic database", () => {
       .set("Authorization", outsider)
       .send({ companyName: "Same Phone Inc", phoneNumber: "5551234567", stateAddress: "CA" });
     expect(created.status).toBe(201);
+
+    // ... and an invoice number the first user has (on a customer of their own)
+    const invoice = await plainRequest(app)
+      .post("/api/v2/invoices")
+      .set("Authorization", outsider)
+      .send({
+        customerId: created.body.data._id,
+        companyName: "Same Phone Inc",
+        phoneNumber: "5551234567",
+        stateAddress: "CA",
+        dateOfService: "2026-03-15",
+        invoiceNumber: "INV-1",
+        jobDescription: "Replace water heater",
+        lineItems: [{ description: "Water heater", quantity: 1, unitPriceCents: 80000 }],
+      });
+    expect(invoice.status).toBe(201);
   });
 });
 
