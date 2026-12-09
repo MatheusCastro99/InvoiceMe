@@ -30,7 +30,7 @@ invoiceRouter.get("/", validateInvoiceQueryInput, getInvoice);
  * @body {string} companyName - Required
  * @body {string} phoneNumber - Required
  * @body {string} dateOfService - Required, a real date as YYYY-MM-DD
- * @body {string} invoiceNumber - Required, unique (trimmed, exact match)
+ * @body {string} invoiceNumber - Required, unique among the user's invoices (trimmed, exact match)
  * @body {string} stateAddress - Required, a state in STATE_TAX_RATES
  * @body {Array} lineItems - [{ description, quantity, unitPriceCents }]; or send subtotalCents when there are none
  * @body {number} subtotalCents - Integer cents, used only when there are no lineItems
