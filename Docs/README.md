@@ -140,7 +140,7 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ### v2.51 (current)
 
-Small backlog fixes (#153): a request with no body answers 400 like an empty one instead of 500, and updating a customer deleted a moment earlier answers 404.
+Small backlog fixes (#153): a request with no body answers 400 like an empty one instead of 500, and updating a customer deleted a moment earlier answers 404. On the screens: the invoice form shows "—%" until a company's rate arrives, Home says "Loading" until the customers arrive, "Deleted Companies" lists only invoices whose customer is gone, a profile honors the month filter, error messages from the API are shown as they are, buttons and switches show a focus ring when tabbed to, and an unknown address shows a "Page not found" page.
 
 ### v2.5
 
