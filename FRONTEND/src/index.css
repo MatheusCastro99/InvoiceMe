@@ -82,3 +82,19 @@
   display: inline-block;
   justify-self: end;
 }
+
+/*
+  Keyboard focus ring (UI_Guidelines.md): every MUI button, pagination item and switch gets one.
+  A switch keeps focus on its input, so MUI's own focus-visible class is matched too.
+*/
+.MuiButtonBase-root:focus-visible,
+.MuiButtonBase-root.Mui-focusVisible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Inside the dark nav, the ring is white */
+nav .MuiButtonBase-root:focus-visible,
+nav .MuiButtonBase-root.Mui-focusVisible {
+  outline-color: white;
+}

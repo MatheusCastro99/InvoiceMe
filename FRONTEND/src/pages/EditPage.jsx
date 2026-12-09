@@ -70,7 +70,7 @@ const EditPage = () => {
             </div>
         )
 
-        nameTemp.classList.remove('border-green-500')
+        nameTemp.classList.remove('border-primary')
         nameTemp.classList.add('border-red-500')
         setNameValidity(false)
     }
@@ -83,13 +83,13 @@ const EditPage = () => {
             </div>
         )
 
-        nameTemp.classList.remove('border-green-500')
+        nameTemp.classList.remove('border-primary')
         nameTemp.classList.add('border-red-500')
         setNameValidity(false)}
 
     else {
         nameTemp.classList.remove('border-2', 'border-red-500')
-        nameTemp.classList.add('border-green-500')
+        nameTemp.classList.add('border-primary')
         setNameValidity(true)
     }
 }
@@ -104,7 +104,7 @@ const EditPage = () => {
           </div>
       )
 
-      phoneTempField.classList.remove('border-green-500')
+      phoneTempField.classList.remove('border-primary')
       phoneTempField.classList.add('border-red-500')
       setPhoneValidity(false)
     }
@@ -119,14 +119,14 @@ const EditPage = () => {
             </div>
         )
 
-        phoneTempField.classList.remove('border-green-500')
+        phoneTempField.classList.remove('border-primary')
         phoneTempField.classList.add('border-red-500')
         setPhoneValidity(false)
     }
 
     else {
         phoneTempField.classList.remove('border-2', 'border-red-500')
-        phoneTempField.classList.add('border-green-500')
+        phoneTempField.classList.add('border-primary')
 
         setCustomer((prev) => ({ ...prev, phoneNumber: formatPhoneNumber(tempNumber.replace(/\D/g, '')) }));
         setPhoneValidity(true)
@@ -144,7 +144,7 @@ const EditPage = () => {
               </div>
           )
     
-          emailTempField.classList.remove('border-green-500')
+          emailTempField.classList.remove('border-primary')
           emailTempField.classList.add('border-red-500')
           setEmailValidity(false)
         }
@@ -157,13 +157,13 @@ const EditPage = () => {
                 </div>
             )
 
-            emailTempField.classList.remove('border-green-500')
+            emailTempField.classList.remove('border-primary')
             emailTempField.classList.add('border-red-500')
             setEmailValidity(false)
         }
         else {
             emailTempField.classList.remove('border-2', 'border-red-500')
-            emailTempField.classList.add('border-green-500')
+            emailTempField.classList.add('border-primary')
             setEmailValidity(true)
         }
   }
@@ -179,7 +179,7 @@ const EditPage = () => {
             </div>
         )
 
-        zipCodeTemp.classList.remove('border-green-500')
+        zipCodeTemp.classList.remove('border-primary')
         zipCodeTemp.classList.add('border-red-500')
         setZipCodeValidity(false)
     }
@@ -193,13 +193,13 @@ const EditPage = () => {
             </div>
         )
 
-        zipCodeTemp.classList.remove('border-green-500')
+        zipCodeTemp.classList.remove('border-primary')
         zipCodeTemp.classList.add('border-red-500')
         setZipCodeValidity(false)
     }
     else {
         zipCodeTemp.classList.remove('border-2', 'border-red-500')
-        zipCodeTemp.classList.add('border-green-500')
+        zipCodeTemp.classList.add('border-primary')
         setZipCodeValidity(true)
     }
 }

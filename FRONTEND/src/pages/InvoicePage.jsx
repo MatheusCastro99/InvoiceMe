@@ -321,7 +321,7 @@ const InvoicePage = () => {
                           onChange={(e) => setInvoiceNumber(e.target.value)}
                           onBlur={(e) => validateInvoiceNum(e.target.value)}
                           aria-invalid={invoiceNumInvalid}
-                          className={`w-1/2 font-semibold text-lg mb-2 ml-4 block row${invoiceNumChecked ? (invoiceNumValidity ? " border border-green-500" : " border border-red-500") : ""}`}
+                          className={`w-1/2 font-semibold text-lg mb-2 ml-4 block row${invoiceNumChecked ? (invoiceNumValidity ? " border border-primary" : " border border-red-500") : ""}`}
                           placeholder="Enter Invoice Number"
                         />
                       </div>
