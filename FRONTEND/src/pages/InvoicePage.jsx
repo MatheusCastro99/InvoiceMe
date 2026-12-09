@@ -35,6 +35,8 @@ const InvoicePage = () => {
     const [jobDescription, setJobDescription] = useState(carried?.jobDescription);
     const [customers, setCustomers] = useState([]);
     const [tempCustomer, setTempCustomer] = useState([]);
+    // The company chosen in the dropdown, set at once on a pick (tempCustomer follows when the customer arrives)
+    const [pickedId, setPickedId] = useState("");
     const [correspondingTax, setCorrespondingTax] = useState();
     // The server's answer for one subtotal at one rate; it counts only while both still match the page
     const [totals, setTotals] = useState(null);
@@ -76,6 +78,9 @@ const InvoicePage = () => {
     const selectCustomer = async (id) => {
         const pick = ++pickCounter.current;
         const isLatest = () => pick === pickCounter.current;
+        // The dropdown shows the pick now, and the old company's rate is dropped so no total is built on it
+        setPickedId(id);
+        setCorrespondingTax();
         try {
             const info = await axios.get(API_ENDPOINTS.CUSTOMERS.GET_BY_ID(id));
             if (!isLatest()) return;
@@ -87,6 +92,7 @@ const InvoicePage = () => {
             // A refused rate (a customer with no state or one the tax table lacks, say) is shown, not swallowed
             setTempCustomer([]);
             setCorrespondingTax();
+            setPickedId("");
             toast.error(error.response?.data?.message ?? error.message);
         }
     }
@@ -113,6 +119,7 @@ const InvoicePage = () => {
     const requestInfo = (e) => {
         if(e.target.value == "Select Company") {
           pickCounter.current++;
+          setPickedId("");
           setTempCustomer([]);
           setCorrespondingTax();
           return;
@@ -257,7 +264,7 @@ const InvoicePage = () => {
                 </h2>
                 <div className="w-full px-4">
                     <div className="mt-3">
-                        <Select value={tempCustomer?._id || "Select Company"} onChange = {(e)=>(requestInfo(e))} id="customers" required>
+                        <Select value={pickedId || "Select Company"} onChange = {(e)=>(requestInfo(e))} id="customers" required>
                             <option>Select Company</option>
                             {customers?.map((customers, index) => {
                                 return(
@@ -370,7 +377,7 @@ const InvoicePage = () => {
                           type="text"
                           className="inline-block font-semibold mb-2 text-center"
                           placeholder="State Taxes">
-                            {correspondingTax||0}%
+                            {correspondingTax === undefined ? "—" : correspondingTax}%
                         </label>
                         <label 
                           readOnly = {true}
