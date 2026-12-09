@@ -138,7 +138,7 @@ const InvoicePage = () => {
             validateInvoiceNum(carried.invoiceNumber, payload);
           }
         } catch (error) {
-          toast.error(error.message);
+          toast.error(error.response?.data?.message ?? error.message);
         }
   }
 
@@ -251,7 +251,7 @@ const InvoicePage = () => {
                 selectCustomer(match._id);
             }
         } catch (error) {
-            toast.error(error.message);
+            toast.error(error.response?.data?.message ?? error.message);
         }};
 
     // Run once on mount: the carried invoice (if any) is read from router state and checked against the lists just fetched.

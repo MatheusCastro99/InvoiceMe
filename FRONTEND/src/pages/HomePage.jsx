@@ -39,7 +39,7 @@ const HomePage = () => {
       setCustomers(await fetchAllCustomers());
       setCustomersLoading(false);
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.response?.data?.message ?? error.message);
       setCustomersLoading(false);
     }
   };
@@ -49,7 +49,7 @@ const HomePage = () => {
           const response = await axios.get(API_ENDPOINTS.INVOICES.LIST);
               setInvoices(response.data.data || response.data);
         } catch (error) {
-          toast.error(error.message);
+          toast.error(error.response?.data?.message ?? error.message);
         }
   }
 

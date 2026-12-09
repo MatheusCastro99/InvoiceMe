@@ -23,7 +23,7 @@ const CustomerProfile = ({ customer }) => {
               toast.success(`Deleted ${customer.companyName} Successfully`);
               navigate("/")
             } catch (error) {
-              toast.error(error.message);
+              toast.error(error.response?.data?.message ?? error.message);
             }
         }
     };

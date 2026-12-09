@@ -45,7 +45,7 @@ const EditPage = () => {
       setIsLoading(false);
     } catch (error) {
       setIsLoading(false);
-      toast.error(error.message);
+      toast.error(error.response?.data?.message ?? error.message);
     }
   };
 
@@ -55,7 +55,7 @@ const EditPage = () => {
       toast.success(`Updated ${customer.companyName} Successfully`);
       navigate("/");
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.response?.data?.message ?? error.message);
     }
   };
 
