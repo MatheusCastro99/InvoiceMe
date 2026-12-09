@@ -71,6 +71,7 @@ One file per route.
 - PdfPage.jsx: `/pdfPage`, the invoice preview, where it is saved and downloaded as a PDF
 - ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices
 - BusinessPage.jsx: `/business`, the business profile form; with a first sign-in it carries the welcome notice and "Skip for now"
+- NotFoundPage.jsx: any path with no route (`*`), outside the guard: "Page not found" and a "Go to home" button
 - SignInPage.jsx: `/signin`, outside the guard: "Sign in" and "Create account" hand off to Microsoft's hosted page by redirect, and it shows the expired-session, failed-sign-in and not-set-up messages
 
 ### FRONTEND/src/components/
