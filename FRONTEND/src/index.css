@@ -93,8 +93,8 @@
   outline-offset: 2px;
 }
 
-/* Inside the dark nav, the ring is white */
-nav .MuiButtonBase-root:focus-visible,
-nav .MuiButtonBase-root.Mui-focusVisible {
+/* Inside the dark nav, the ring is white (MUI Pagination draws its own <nav>, so the app bar is matched by its class) */
+nav.bg-gray-800 .MuiButtonBase-root:focus-visible,
+nav.bg-gray-800 .MuiButtonBase-root.Mui-focusVisible {
   outline-color: white;
 }

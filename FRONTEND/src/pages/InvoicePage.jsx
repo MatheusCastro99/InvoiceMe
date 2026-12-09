@@ -228,7 +228,7 @@ const InvoicePage = () => {
       } else if (correspondingTax === undefined || !totalReady) {
         // The fields are fine; the rate (a company is picked) or the server's total is what's missing
         e.preventDefault();
-        toast.error(correspondingTax === undefined
+        toast.error(correspondingTax === undefined && !pickedId
           ? "Pick a company to get the tax and total"
           : "The total isn't ready yet");
       }

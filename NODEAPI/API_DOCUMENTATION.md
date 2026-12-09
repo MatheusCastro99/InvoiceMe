@@ -688,6 +688,7 @@ The full history is in [`VersionLog.md`](./VersionLog.md).
 ### v2.51 (Current)
 
 - A request with no body is treated as an empty one: the six body routes answer 400 with the same messages as `{}`, not 500 (#153).
+- `PUT /customers/:id` answers 404 `Customer not found` when the customer is deleted between the read and the update (it answered 200 with `data: null`) (#153).
 
 ### v2.5
 

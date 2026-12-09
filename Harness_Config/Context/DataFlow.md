@@ -20,7 +20,7 @@ flowchart TD
     F -- "no" --> G[("CustomerModel.create<br/>MongoDB")]
     G -- "fails" --> G1["errorMiddleware<br/>400 (invalid value), 409 (duplicate key)<br/>or 500 with a generic message"]
     G -- "succeeds" --> H["postCustomer<br/>201 with the new customer"]
-    E1 --> I["CreatePage.jsx<br/>toast with the axios error message"]
+    E1 --> I["CreatePage.jsx<br/>toast with the API's message"]
     F1 --> I
     G1 --> I
     H --> K["CreatePage.jsx<br/>success toast, then the home page"]
@@ -28,7 +28,7 @@ flowchart TD
 
 Notes:
 - The client and the server validate separately, with their own rules. The client requires email and ZIP, which the server accepts empty. The server rejects company names with characters such as `'` or accented letters, or longer than 100 characters, and states not given as two capital letters, all of which the client lets through: those saves end in a 400.
-- The page shows `error.message` from axios, such as "Request failed with status code 409", not the `message` the API returns.
+- The page shows the `message` the API returns when there is one, and axios's `error.message` otherwise (no answer at all).
 - Editing a customer (`EditPage.jsx`, `PUT /api/v2/customers/:id`) takes the same path through `validateCustomerInput` and `updateCustomer`, which also returns 404 when the customer does not exist.
 
 ## Business profile: read, save and the first sign-in
@@ -89,6 +89,6 @@ Notes:
 - The date of service travels as `YYYY-MM-DD` (ADR-013). `InvoicePage.jsx` enters it with a date picker and checks it with `isValidDateOfService` (`utils/date.js`, the server's rule); the invoice table and the PDF show it as `MM/DD/YYYY` by cutting the string. The server stores it as a date at UTC midnight and sends it back as `YYYY-MM-DD`.
 - The invoice number is required and unique among the user's own invoices (exact match after trimming). `InvoicePage.jsx` blocks a blank number and one already in the loaded list (except the number the form was opened with from "Edit Invoice", which it does not flag), and only warns about a gap or a lower number; the server's unique index is the guard when two saves race, and its 409 reaches the toast on `PdfPage.jsx`.
 - The invoice stores a copy of the customer's name, phone, email and address at the time it is saved, and the customer's id as `customerId`. A later change to the customer does not change the invoice. The id is used only to find a customer's invoices (ADR-008): the server requires it, answers 404 when it is not one of the user's customers, and `PdfPage.jsx` refuses to save without the picked customer's `_id`.
-- A customer's profile (`ProfilePage.jsx`) lists that customer's invoices with `GET /api/v2/invoices?customerId=<id>` (`API_ENDPOINTS.INVOICES.BY_CUSTOMER`), not by matching the company name, so a renamed customer keeps them. `TableInvoice.jsx` shows every invoice the profile gives it. Invoices saved before #184 have no id and show only on the home page until `npm run migrate:v2` links them to the customer with the same phone number (one that matches no customer stays on the home page).
+- A customer's profile (`ProfilePage.jsx`) lists that customer's invoices with `GET /api/v2/invoices?customerId=<id>` (`API_ENDPOINTS.INVOICES.BY_CUSTOMER`), not by matching the company name, so a renamed customer keeps them. `TableInvoice.jsx` shows every invoice the profile gives it, narrowed by the month filter when a month is picked. Invoices saved before #184 have no id and show only on the home page until `npm run migrate:v2` links them to the customer with the same phone number (one that matches no customer stays on the home page).
 - "Edit Invoice" on `PdfPage.jsx` returns to `/invoice` with the invoice it received in router state, whether it came from `InvoicePage.jsx` (after a failed save, say) or from a stored invoice in an invoice list (`TableInvoice.jsx`). Both invoice lists (the home page's and a customer's profile) carry the customer's fields as the invoice stored them, with no id; only an invoice coming from `InvoicePage.jsx` carries `customerInfo` with its `_id`. Both lists carry the invoice number and line items. `InvoicePage.jsx` fills the form from it, selects the customer by `_id` or, without one, by the one customer whose phone digits match, then loads that customer's current record and asks the server for the rate and the total again; the carried number is not flagged as a duplicate of itself (saving that copy is still refused by the server's unique index). Nothing stored is changed: a stored invoice only starts a new one.
 - Downloading the PDF (`saveFile` in `PdfPage.jsx`) happens in the browser with `@react-pdf/renderer` and does not call the API.
