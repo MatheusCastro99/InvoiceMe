@@ -280,4 +280,5 @@ Currently, 5 states are available for auto tax calculation. They are:
 ### Backlog fixes (#153):
 
 - A request with no body (no content type, nothing sent) is treated as an empty one: `app.js` sets `req.body ??= {}` after the body parsers. `POST /customers`, `PUT /customers/:id`, `PUT /business`, `POST /invoices`, `POST /tax/rate` and `POST /tax/calculate` answered 500 for it; they now answer the same 400 and per-field "required" messages as `{}`. Malformed JSON still answers 400.
+- `PUT /customers/:id`: a customer deleted between the read and the update now answers 404 `Customer not found` (it answered 200 with `data: null`). The update asks for the new document with `returnDocument: "after"`, which replaces the deprecated `new: true` and its Mongoose warning.
 - `GET /` now answers `version: "v2.51"`.

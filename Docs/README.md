@@ -138,7 +138,11 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.5 (current)
+### v2.51 (current)
+
+Small backlog fixes (#153): a request with no body answers 400 like an empty one instead of 500, and updating a customer deleted a moment earlier answers 404.
+
+### v2.5
 
 `npm run migrate:v2` also gives a database from before the multi-user versions to a first user: it names the user with `MIGRATION_OWNER_OID`, owns every unowned customer and invoice, links old invoices to their customers and replaces the database-wide unique indexes. The procedure is in "Migrating a database from before v2.5" below. The full history is in [`NODEAPI/VersionLog.md`](../NODEAPI/VersionLog.md).
 
