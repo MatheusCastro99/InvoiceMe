@@ -93,9 +93,17 @@ Notes:
 - Business name and phone are required; the rest is optional, and the PDF leaves out a line whose field is empty. Payment methods are checkboxes from a fixed list.
 - A new user lands here once after their first sign-in, with a welcome notice and "Skip for now" beside "Save and continue"; both go to Home.
 
+### Not found (any unknown path)
+Purpose: tell a visitor that no page lives at the address they typed or followed; open to a signed-out visitor too
+
+Notes:
+- Copy: "Page not found", "There's no page at this address. Check the link, or go to your home page.", and one "Go to home" button, which opens Home (or Sign in when no one is signed in).
+- It is the sign-in card's layout; the API's own "Route not found" answer is separate and never shown here.
+
 ## Interaction patterns
 - Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted
 - Feedback: react-toastify toasts for success and failure
+- Keyboard focus: every MUI button, pagination item and switch shows a 2px `ink` ring with a 2px offset (white inside the dark navigation bar); the rule is in `FRONTEND/src/index.css`
 - Account: while signed in, the navigation bar shows the signed-in name and a "Sign out" button
 
 ## Design system

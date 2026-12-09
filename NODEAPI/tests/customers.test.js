@@ -339,6 +339,22 @@ describe("PUT /api/v2/customers/:id", () => {
     });
   });
 
+  it("answers 404 when the customer is deleted between the read and the update", async () => {
+    const original = CustomerModel.findOneAndUpdate.bind(CustomerModel);
+    const spy = jest.spyOn(CustomerModel, "findOneAndUpdate").mockImplementationOnce(async (...args) => {
+      await CustomerModel.deleteOne({ _id: customer._id });
+      return original(...args);
+    });
+
+    const res = await request(app)
+      .put(`/api/v2/customers/${customer._id}`)
+      .send(validCustomer({ companyName: "Acme Renamed" }));
+    spy.mockRestore();
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe(RESPONSE_MESSAGES.CUSTOMER_NOT_FOUND);
+  });
+
   it("updates the customer and answers the new document", async () => {
     const res = await request(app)
       .put(`/api/v2/customers/${customer._id}`)

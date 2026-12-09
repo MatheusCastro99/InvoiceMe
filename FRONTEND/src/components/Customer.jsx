@@ -23,7 +23,7 @@ const Customer = ({ customer, getCustomers }) => {
         toast.success("Delete a Customer Successfully");
         getCustomers();
       } catch (error) {
-        toast.error(error.message);
+        toast.error(error.response?.data?.message ?? error.message);
       }
     }
   };

@@ -23,12 +23,12 @@ import { useBusiness } from "../context/useBusiness";
 
 const TableInvoice = ({ invoices, getInvoices, customers}) => {
   const { profile: business, status: businessStatus } = useBusiness();
-  const [delCheckBox, setDelCheckBox] = useState(true);
+  // "Deleted Companies": list only the invoices whose customer no longer exists
+  const [showDeleted, setShowDeleted] = useState(false);
   const calendarDiv = document.getElementById('calBox');
   const [month, setMonth] = useState();
   const [resetCal, setResetCal] = useState();
   const styles = tableDataStyle;
-  let invoicesArr = [];
 
   const saveInvoice = (invoice) => {
       // A PDF made while the profile read failed would print without the business details
@@ -76,7 +76,7 @@ const TableInvoice = ({ invoices, getInvoices, customers}) => {
         toast.success("Invoice Deleted Successfully");
         getInvoices();
       } catch (error) {
-        toast.error(error.message);
+        toast.error(error.response?.data?.message ?? error.message);
         }
     }
   };
@@ -100,33 +100,15 @@ const TableInvoice = ({ invoices, getInvoices, customers}) => {
     setMonth((currMonth.month() + 1))
   }
 
-    const handleCheckBox = () => {
-      loadInvoicesArr();
-      if (delCheckBox) {
-        try {
-          setDelCheckBox(false);
-        for(let invoiceIndex=0; invoiceIndex<invoicesArr.length; invoiceIndex++) {
-          for(let customerIndex=0; customerIndex<customers.length; customerIndex++) {
-            if(customers[customerIndex].companyName == invoices[invoiceIndex].companyName) {
-              invoices.splice(invoiceIndex, 1)
-              invoiceIndex=0
-            }
-          }
-        }
-        } catch {
-          // Filtering is best-effort; keep showing the unfiltered list if it fails.
-        }
-      }
-
-      else {
-        setDelCheckBox(true);
-        getInvoices()
-      }
+    const handleCheckBox = (event) => {
+      setShowDeleted(event.target.checked);
     }
-    const loadInvoicesArr = () => {
-      invoices.map((currInvoice) => {
-        invoicesArr.push(currInvoice)
-      })
+
+    // An invoice's customer is gone when no customer has its id; an invoice with no id (stored before v2.3) is matched by company name
+    const customerIsGone = (invoice) => {
+      const list = Array.isArray(customers) ? customers : [];
+      if (invoice.customerId) return !list.some((customer) => customer._id === invoice.customerId);
+      return !list.some((customer) => customer.companyName === invoice.companyName);
     }
 
     // A stored invoice from before cents has no lineItems, so it has no table
@@ -169,117 +151,51 @@ const TableInvoice = ({ invoices, getInvoices, customers}) => {
           </View>
         )}
 
-    let tableItem = () => { 
-      return invoices.map((currInvoice) => {
+    // The list is derived from the invoices given, which are never changed here.
+    // A customer's profile gets only that customer's invoices from the API (found by id); the month filter narrows either list.
+    const visibleInvoices = invoices.filter((currInvoice) => {
+      if (!isProfilePage(customers) && showDeleted && !customerIsGone(currInvoice)) return false;
+      if (month !== undefined && monthOfService(currInvoice.dateOfService) !== month) return false;
+      return true;
+    });
 
-        const invoiceMonth = monthOfService(currInvoice.dateOfService);
-        if(customers.companyName==undefined && month==undefined) {
-          return(
-            <tr key={currInvoice._id}>
-              <td className="p-4 border-b ">{currInvoice.companyName}</td>
-              <td className="p-4 border-b ">{formatCents(currInvoice.finalPriceCents)}</td>
-              <td className="p-4 border-b ">{formatDateOfService(currInvoice.dateOfService)}</td>
-              <td className="p-4 border-b ">{currInvoice.invoiceNumber}</td>
-              <td className="p-4 border-b ">
-                <div className="flex gap-2">
-                  <button onClick={() => deleteInvoice(currInvoice._id)} className="inline-block text-sm font-semibold text-white px-2 py-1 bg-red-500 rounded-sm transition ease-in-out duration-300 hover:bg-red-700">Delete</button>
-                  <Link
-                      to = {`/pdfPage`}
-                      state= {{companyName: currInvoice.companyName, phoneNumber: currInvoice.phoneNumber, companyEmail: currInvoice.companyEmail, streetAddress: currInvoice.streetAddress, cityAddress: currInvoice.cityAddress, stateAddress: currInvoice.stateAddress, zipAddress: currInvoice.zipAddress,
-                                subtotalCents: currInvoice.subtotalCents, taxRate: currInvoice.taxRate, taxCents: currInvoice.taxCents, jobDescription: currInvoice.jobDescription, finalPriceCents: currInvoice.finalPriceCents, 
-                                dateOfService: currInvoice.dateOfService, invoiceNumber: currInvoice.invoiceNumber, lineItems: currInvoice.lineItems}}
-                      className="inline-block text-center text-sm bg-blue-500 font-semibold text-white rounded-sm px-2 py-1 transition ease-in-out duration-300 hover:bg-blue-600 hover:cursor-pointer">
-                      PDF
-                  </Link>
-                  <button onClick={() => saveInvoice(currInvoice)} className="inline-block text-sm text-white px-2 py-1 bg-gray-500 rounded-sm transition ease-in-out duration-300 hover:bg-gray-700">
-                    <FontAwesomeIcon icon={fas.faDownload} className="fa-lg white" />
-                  </button>
-                </div>
-              </td>
-              <td className="p-4 border-b ">
-                <Collapsible trigger={"Show"}>
-                  <p>Job Breakdown: {currInvoice.jobDescription || "Check PDF"}</p>
-                  <p>Subtotal: {formatCents(currInvoice.subtotalCents)}</p>
-                  <p>Tax: {formatCents(currInvoice.taxCents)}</p>  
-                </Collapsible>
-              </td>
-            </tr>
-          )
-        }
+    const tableItem = () => {
+      return visibleInvoices.map((currInvoice) => (
+        <tr key={currInvoice._id}>
+          <td className="p-4 border-b ">{currInvoice.companyName}</td>
+          <td className="p-4 border-b ">{formatCents(currInvoice.finalPriceCents)}</td>
+          <td className="p-4 border-b ">{formatDateOfService(currInvoice.dateOfService)}</td>
+          <td className="p-4 border-b ">{currInvoice.invoiceNumber}</td>
+          <td className="p-4 border-b ">
+            <div className="flex gap-2">
+              <button onClick={() => deleteInvoice(currInvoice._id)} className="inline-block text-sm font-semibold text-white px-2 py-1 bg-red-500 rounded-sm transition ease-in-out duration-300 hover:bg-red-700">Delete</button>
+              <Link
+                  to = {`/pdfPage`}
+                  state= {{companyName: currInvoice.companyName, phoneNumber: currInvoice.phoneNumber, companyEmail: currInvoice.companyEmail, streetAddress: currInvoice.streetAddress, cityAddress: currInvoice.cityAddress, stateAddress: currInvoice.stateAddress, zipAddress: currInvoice.zipAddress, subtotalCents: currInvoice.subtotalCents, taxRate: currInvoice.taxRate, taxCents: currInvoice.taxCents, jobDescription: currInvoice.jobDescription, finalPriceCents: currInvoice.finalPriceCents, dateOfService: currInvoice.dateOfService, invoiceNumber: currInvoice.invoiceNumber, lineItems: currInvoice.lineItems}}
+                  className="inline-block text-center text-sm bg-blue-500 font-semibold text-white rounded-sm px-2 py-1 transition ease-in-out duration-300 hover:bg-blue-600 hover:cursor-pointer">
+                  PDF
+              </Link>
+              <button onClick={() => saveInvoice(currInvoice)} className="inline-block text-sm text-white px-2 py-1 bg-gray-500 rounded-sm transition ease-in-out duration-300 hover:bg-gray-700">
+                <FontAwesomeIcon icon={fas.faDownload} className="fa-lg white" />
+              </button>
+            </div>
+          </td>
+          <td className="p-4 border-b ">
+            <Collapsible trigger={"Show"}>
+              <p>Job Breakdown: {currInvoice.jobDescription || "Check PDF"}</p>
+              <p>Subtotal: {formatCents(currInvoice.subtotalCents)}</p>
+              <p>Tax: {formatCents(currInvoice.taxCents)}</p>
+            </Collapsible>
+          </td>
+        </tr>
+      ));
+    }
 
-        else if ((month===invoiceMonth)) {
-          return (
-            <tr key={currInvoice._id}>
-              <td className="p-4 border-b ">{currInvoice.companyName}</td>
-              <td className="p-4 border-b ">{formatCents(currInvoice.finalPriceCents)}</td>
-              <td className="p-4 border-b ">{formatDateOfService(currInvoice.dateOfService)}</td>
-              <td className="p-4 border-b ">{currInvoice.invoiceNumber}</td>
-              <td className="p-4 border-b ">
-                <div className="flex gap-2">
-                  <button onClick={() => deleteInvoice(currInvoice._id)} className="inline-block text-sm font-semibold text-white px-2 py-1 bg-red-500 rounded-sm transition ease-in-out duration-300 hover:bg-red-700">Delete</button>
-                  <Link
-                      to = {`/pdfPage`}
-                      state= {{companyName: currInvoice.companyName, phoneNumber: currInvoice.phoneNumber, companyEmail: currInvoice.companyEmail, streetAddress: currInvoice.streetAddress, cityAddress: currInvoice.cityAddress, stateAddress: currInvoice.stateAddress, zipAddress: currInvoice.zipAddress,
-                        subtotalCents: currInvoice.subtotalCents, taxRate: currInvoice.taxRate, taxCents: currInvoice.taxCents, jobDescription: currInvoice.jobDescription, finalPriceCents: currInvoice.finalPriceCents, 
-                        dateOfService: currInvoice.dateOfService, invoiceNumber: currInvoice.invoiceNumber, lineItems: currInvoice.lineItems}}
-                      className="inline-block text-center text-sm bg-blue-500 font-semibold text-white rounded-sm px-2 py-1 transition ease-in-out duration-300 hover:bg-blue-600 hover:cursor-pointer">
-                      PDF
-                  </Link>
-                  <button onClick={() => saveInvoice(currInvoice)} className="inline-block text-sm text-white px-2 py-1 bg-gray-500 rounded-sm transition ease-in-out duration-300 hover:bg-gray-700">
-                    <FontAwesomeIcon icon={fas.faDownload} className="fa-lg white" />
-                  </button>
-                </div>
-              </td>
-              <td className="p-4 border-b ">
-                <Collapsible trigger={"Show"}>
-                  <p>Job Breakdown: {currInvoice.jobDescription || "Check PDF"}</p>
-                  <p>Subtotal: {formatCents(currInvoice.subtotalCents)}</p>
-                  <p>Tax: {formatCents(currInvoice.taxCents)}</p>
-                </Collapsible>
-              </td>
-            </tr>
-          );
-        }
-
-        // A customer's profile gets only that customer's invoices from the API (found by id), so it shows every one it is given
-        else if (isProfilePage(customers)) {
-          return (
-            <tr key={currInvoice._id}>
-              <td className="p-4 border-b ">{currInvoice.companyName}</td>
-              <td className="p-4 border-b ">{formatCents(currInvoice.finalPriceCents)}</td>
-              <td className="p-4 border-b ">{formatDateOfService(currInvoice.dateOfService)}</td>
-              <td className="p-4 border-b ">{currInvoice.invoiceNumber}</td>
-              <td className="p-4 border-b ">
-                <div className="flex gap-2">
-                  <button onClick={() => deleteInvoice(currInvoice._id)} className="inline-block text-sm font-semibold text-white px-2 py-1 bg-red-500 rounded-sm transition ease-in-out duration-300 hover:bg-red-700">Delete</button>
-                  <Link
-                      to = {`/pdfPage`}
-                      state= {{companyName: currInvoice.companyName, phoneNumber: currInvoice.phoneNumber, companyEmail: currInvoice.companyEmail, streetAddress: currInvoice.streetAddress, cityAddress: currInvoice.cityAddress, stateAddress: currInvoice.stateAddress, zipAddress: currInvoice.zipAddress, subtotalCents: currInvoice.subtotalCents, taxRate: currInvoice.taxRate, taxCents: currInvoice.taxCents, jobDescription: currInvoice.jobDescription, finalPriceCents: currInvoice.finalPriceCents, dateOfService: currInvoice.dateOfService, invoiceNumber: currInvoice.invoiceNumber, lineItems: currInvoice.lineItems}}
-                      className="inline-block text-center text-sm bg-blue-500 font-semibold text-white rounded-sm px-2 py-1 transition ease-in-out duration-300 hover:bg-blue-600 hover:cursor-pointer">
-                      PDF
-                  </Link>
-                  <button onClick={() => saveInvoice(currInvoice)} className="inline-block text-sm text-white px-2 py-1 bg-gray-500 rounded-sm transition ease-in-out duration-300 hover:bg-gray-700">
-                    <FontAwesomeIcon icon={fas.faDownload} className="fa-lg white" />
-                  </button>
-                </div>
-              </td>
-              <td className="p-4 border-b ">
-                <Collapsible trigger={"Show"}>
-                  <p>Job Breakdown: {currInvoice.jobDescription || "Check PDF"}</p>
-                  <p>Subtotal: {formatCents(currInvoice.subtotalCents)}</p>
-                  <p>Tax: {formatCents(currInvoice.taxCents)}</p>
-                </Collapsible>
-              </td>
-            </tr>
-          );
-        }
-    })}
-  
     return ( //Table head and content setup
       <div className="mt-6 overflow-auto">
         <div className="inline-block flex mb-2">
           <div className="ml-4 inline-block">
-            <FormControlLabel className="shadow-md bg-white w-auto pr-2 text-sm text-center rounded-2xl font-bold transition ease-in-out duration-300 hover:bg-gray-300 hover:cursor-pointer" disabled={isProfilePage(customers)} control={<Switch onChange={handleCheckBox}/>} label="Deleted Companies" />
+            <FormControlLabel className="shadow-md bg-white w-auto pr-2 text-sm text-center rounded-2xl font-bold transition ease-in-out duration-300 hover:bg-gray-300 hover:cursor-pointer" disabled={isProfilePage(customers)} control={<Switch checked={showDeleted} onChange={handleCheckBox}/>} label="Deleted Companies" />
           </div>
           <div className="ml-2 inline-block">
             <Collapsible

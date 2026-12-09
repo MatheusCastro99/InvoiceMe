@@ -1,6 +1,6 @@
 # InvoiceMe API Documentation
 
-## API Version: v2.5
+## API Version: v2.51
 
 ### Base URL
 
@@ -15,6 +15,10 @@ Every endpoint under `/api/v2/` needs a signed-in user: send the access token in
 ### Your data only
 
 Each customer and invoice belongs to the user who created it (v2.2, ADR-015). A request sees, changes and deletes only the signed-in user's own records: the lists hold only them, and the id of another user's customer or invoice answers 404 `Customer not found` or `Invoice not found`, the same as an id that does not exist. Every customer and invoice answer carries the stored `ownerId` (the local user record's id). The owner is set by the API; an `ownerId` in a request body is ignored.
+
+### Request bodies
+
+A request with no body is treated as an empty one (v2.51): a route that needs fields answers 400 with the same messages as a `{}` body. Malformed JSON answers 400 as well.
 
 ### Response Format
 
@@ -681,7 +685,12 @@ console.log(data.data.taxRate); // 7.25
 
 The full history is in [`VersionLog.md`](./VersionLog.md).
 
-### v2.5 (Current)
+### v2.51 (Current)
+
+- A request with no body is treated as an empty one: the six body routes answer 400 with the same messages as `{}`, not 500 (#153).
+- `PUT /customers/:id` answers 404 `Customer not found` when the customer is deleted between the read and the update (it answered 200 with `data: null`) (#153).
+
+### v2.5
 
 - No endpoint changes. `npm run migrate:v2` also gives the data stored before the multi-user versions to a first user (`MIGRATION_OWNER_OID`), links old invoices to their customers by phone number and replaces the database-wide unique indexes (see "Migrating a database from before v2.5" in `Docs/README.md`).
 

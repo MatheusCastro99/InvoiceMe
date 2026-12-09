@@ -6,6 +6,7 @@ import InvoicePage from "./pages/InvoicePage";
 import PdfPage from "./pages/PdfPage";
 import ProfilePage from "./pages/ProfilePage";
 import SignInPage from "./pages/SignInPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import BusinessPage from "./pages/BusinessPage";
 import BusinessProvider from "./context/BusinessProvider";
 import { useBusiness } from "./context/useBusiness";
@@ -64,6 +65,7 @@ const App = () => {
         <div className="container mx-auto p-2 h-full">
         <Routes>
           <Route path="signin" element={<SignInPage/>} />
+          <Route path="*" element={<NotFoundPage/>} />
           <Route element={<RequireAuth/>}>
             <Route index element={<HomePage />} />
             <Route path="create" element={<CreatePage/>} />

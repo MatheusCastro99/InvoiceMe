@@ -29,7 +29,7 @@ const ProfilePage = () => {
             //console.log(response.data);
             setInvoices(response.data.data || response.data);
           } catch (error) {
-            toast.error(error.message);
+            toast.error(error.response?.data?.message ?? error.message);
           }
     }
 
@@ -50,7 +50,7 @@ const ProfilePage = () => {
             _id: payload._id
         });
         } catch (error) {
-        toast.error(error.message);
+        toast.error(error.response?.data?.message ?? error.message);
         }
     };
 

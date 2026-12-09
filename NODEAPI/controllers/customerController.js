@@ -138,9 +138,13 @@ const updateCustomer = asyncHandler(async (req, res) => {
   );
 
   const updatedCustomer = await CustomerModel.findOneAndUpdate({ _id: id, ownerId }, update, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
+  // The customer can be deleted between the read above and this update
+  if (!updatedCustomer) {
+    throw new NotFoundError(MESSAGES.CUSTOMER_NOT_FOUND);
+  }
 
   res.status(200).json({
     success: true,
