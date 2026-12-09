@@ -274,3 +274,10 @@ Currently, 5 states are available for auto tax calculation. They are:
 - Customer ids: an invoice with no `customerId` gets the id of the one customer of the same owner whose phone number (as 10 digits) equals the invoice's. A company name that differs still links and is listed as a notice; an invoice with no matching customer, or with more than one, is listed as a notice and keeps no id. Notices do not change the exit code.
 - Indexes: the old database-wide unique indexes (a unique index on exactly `{ phoneNumber: 1 }` on customers, or `{ invoiceNumber: 1 }` on invoices, whatever its name) are dropped once the per-owner index on that collection exists. A blocked per-owner index keeps the old one in place, and the report says so; a dry run reports "would drop".
 - `GET /` now answers `version: "v2.5"`.
+
+## v2.51
+
+### Backlog fixes (#153):
+
+- A request with no body (no content type, nothing sent) is treated as an empty one: `app.js` sets `req.body ??= {}` after the body parsers. `POST /customers`, `PUT /customers/:id`, `PUT /business`, `POST /invoices`, `POST /tax/rate` and `POST /tax/calculate` answered 500 for it; they now answer the same 400 and per-field "required" messages as `{}`. Malformed JSON still answers 400.
+- `GET /` now answers `version: "v2.51"`.

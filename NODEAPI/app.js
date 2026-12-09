@@ -51,6 +51,11 @@ const corsOptions = {
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// A request with no body leaves req.body undefined; treat it as an empty body so it gets the same 400 as {}
+app.use((req, res, next) => {
+  req.body ??= {};
+  next();
+});
 app.use(cors(corsOptions));
 
 // Health Check Routes
@@ -58,7 +63,7 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "InvoiceMe Business Maintenance API",
-    version: "v2.5",
+    version: "v2.51",
     status: "running",
   });
 });

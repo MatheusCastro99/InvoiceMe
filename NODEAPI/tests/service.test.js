@@ -11,7 +11,7 @@ describe("GET /", () => {
     const res = await request(app).get("/");
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ success: true, status: "running", version: "v2.5" });
+    expect(res.body).toMatchObject({ success: true, status: "running", version: "v2.51" });
   });
 });
 
@@ -69,5 +69,25 @@ describe("malformed JSON", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
+  });
+});
+
+describe("a request with no body", () => {
+  // Nothing is sent: no body and no content type, so body-parser leaves req.body undefined
+  it.each([
+    ["post", "/api/v2/customers"],
+    ["put", "/api/v2/customers/64b7f0c2a1b2c3d4e5f60718"],
+    ["put", "/api/v2/business"],
+    ["post", "/api/v2/invoices"],
+    ["post", "/api/v2/tax/rate"],
+    ["post", "/api/v2/tax/calculate"],
+  ])("%s %s answers 400 like an empty body, never 500", async (method, path) => {
+    const empty = await request(app)[method](path).send({});
+    const bodyless = await request(app)[method](path);
+
+    expect(bodyless.status).toBe(400);
+    expect(bodyless.body.success).toBe(false);
+    expect(bodyless.body.message).toBe(empty.body.message);
+    expect(bodyless.body.errors).toEqual(empty.body.errors);
   });
 });
