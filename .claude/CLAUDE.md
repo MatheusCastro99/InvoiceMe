@@ -68,7 +68,7 @@ The full rules and their status are in `Decisions_Consistency.md`. A pending rul
 - Configuration comes from environment variables; a new one is added to its project's `.env.example` in the same change, with no real value; frontend variables start with `VITE_` (ADR-007).
 - An invoice stores a copy of the customer's fields and the customer's id, used only to find their invoices; a customer change never updates existing invoices (ADR-008).
 - A new or changed endpoint comes with tests for its success and error answers (ADR-010).
-- Every customer and invoice belongs to one user. `ownerId` is set from `req.user.id` only, never from the body, and never changed. Every query, count and duplicate check is filtered by `ownerId`. Another user's record answers 404 with the missing-record message. Phone numbers and invoice numbers are unique per owner (ADR-015).
+- Every customer, invoice and business profile belongs to one user. `ownerId` is set from `req.user.id` only, never from the body, and never changed. Every query, count and duplicate check is filtered by `ownerId`. Another user's record answers 404 with the missing-record message. Phone numbers and invoice numbers are unique per owner (ADR-015).
 - Put new code where `Architecture_Design.md` says it belongs. Prefer small, plain changes: no files, abstractions or dependencies the issue didn't ask for.
 
 ## Working agreements
