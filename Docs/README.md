@@ -444,7 +444,7 @@ Use your own connection string in place of the placeholders below, and keep it o
    ```
 
    It prints the same report and then writes. A record that was reported stays untouched, and a unique index that duplicates block is not built (the old one stays in place); fix the data and run it again, which builds it.
-6. **Check.** A second dry run lists no changes and exits 0 (invoices that match no customer are listed as notices again, which is fine). Then start the API with `npm start`: it builds the unique indexes before it listens. Sign in as the first user and check that the old customers and invoices are there, open an old invoice and check its date and amounts, and open a customer's profile to see its invoices. A second user sees none of them.
+6. **Check.** A second dry run lists no changes and exits 0 (invoices that match no customer are listed as notices again, which is fine). If step 5 held back a phone or invoice number, it lists that conversion instead: run the migration once more, and the next dry run lists no changes. Then start the API with `npm start`: it builds the unique indexes before it listens. Sign in as the first user and check that the old customers and invoices are there, open an old invoice and check its date and amounts, and open a customer's profile to see its invoices. A second user sees none of them.
 7. **Restore, if it went wrong.** Stop the API and restore the backup over the database (`--drop` replaces what is there). The backup folder holds one subfolder per database, so the address has no database name. Keep the query options in your `MONGO_URL`, such as `?authSource=<database>`:
 
    ```bash

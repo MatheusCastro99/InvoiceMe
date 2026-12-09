@@ -11,7 +11,8 @@
  * oid (the procedure is in Docs/README.md).
  * It reads and writes the raw collections: Mongoose would cast an old row and drop what the schema no
  * longer has. A record it cannot convert is left untouched and reported (_id and reason); nothing is ever
- * deleted or merged. A second run changes nothing. The report prints _ids and reasons only.
+ * deleted or merged. A second run changes nothing, except converting a value the first run held back while
+ * the old index existed. The report prints _ids and reasons only.
  * migrate() uses the connected mongoose; only the command line connects (see main()).
  * API v2.0+
  */
