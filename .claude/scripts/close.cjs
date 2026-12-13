@@ -2,8 +2,8 @@
 'use strict';
 // S2: the script half of /close (Evidence/OPTIMIZATION_PLAN.md §6.4, D4, F1).
 // Usage: node .claude/scripts/close.cjs <issue> [--branch <name>] [--dry-run]
-// Deletes nothing it can't prove is safe: the PR must be MERGED, the local branch tip must be the
-// PR's head, and the working tree must be clean. Exit 0 done, 3 aborted for safety, 2 error, 4 nothing to clean
+// Deletes nothing it can't prove is safe: the PR must be MERGED, its head must contain the local branch tip (D28), and
+// the working tree must be clean. Exit 0 done, 3 aborted for safety, 2 error, 4 nothing to clean
 // up: no branch and no handoff for the issue, as for an Epic's own issue before its docs pass (D26).
 
 const fs = require('fs');
@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { HarnessError, tag, repoRoot, workDir, loadConfig, log } = require('../lib/harness.cjs');
+const { remove: removeKit } = require('./ui-kit.cjs');
 
 class Abort extends Error {}
 class Nothing extends Error {}
@@ -66,6 +67,20 @@ function memoryFilesMentioning(root, issue) {
     .map(f => path.join(dir, f));
 }
 
+// GitHub's "Update branch" puts the merged head ahead of the local tip (BBH #196, #11 §20); the branch then holds
+// nothing the PR lacks. What can't be proven on the fetched head is an abort.
+function proveContained(root, branch, local, pr) {
+  const head = pr.headRefOid;
+  if (local === head) return;
+  const at = `local ${branch} is at ${local}, and the merged PR's head is ${head}`;
+  gitOk(root, 'fetch', '--quiet', 'origin', `refs/pull/${pr.number}/head`);
+  if (!gitOk(root, 'cat-file', '-e', `${head}^{commit}`).ok)
+    throw new Abort(`${at}, which couldn't be fetched, so nothing shows the PR holds the branch's commits; nothing deleted`);
+  if (gitOk(root, 'merge-base', '--is-ancestor', local, head).ok) return;
+  const extra = gitOk(root, 'rev-list', '--count', `${head}..${local}`).out;
+  throw new Abort(`${at}. The local branch has ${extra} commit(s) the PR did not, so it is kept; nothing deleted`);
+}
+
 function close(root, issue, { branchFlag, dryRun }) {
   const cfg = loadConfig(root);
   const def = cfg.defaultBranch;
@@ -84,9 +99,7 @@ function close(root, issue, { branchFlag, dryRun }) {
   if (dirty) throw new Abort(`the working tree has uncommitted or untracked changes; nothing deleted:\n${dirty}`);
   const local = gitOk(root, 'rev-parse', '--verify', `refs/heads/${branch}`);
   report.localHead = local.ok ? local.out : null;
-  if (local.ok && local.out !== pr.headRefOid)
-    throw new Abort(`local ${branch} is at ${local.out}, but the merged PR's head is ${pr.headRefOid}; ` +
-      'the local branch holds work the PR did not, so it is kept');
+  if (local.ok) proveContained(root, branch, local.out, pr);
 
   if (dryRun) { report.wouldDelete = local.ok ? [branch] : []; return report; }
 
@@ -95,11 +108,11 @@ function close(root, issue, { branchFlag, dryRun }) {
   const pull = gitOk(root, 'pull', '--ff-only');
   report.pull = pull.ok ? 'fast-forwarded' : `not updated: ${pull.out}`;
 
-  // 4. Delete the branch: -d first; -D only because step 2 proved the tip is the merged PR's head.
+  // 4. Delete the branch: -d first; -D only because step 2 proved the merged PR's head contains the tip.
   if (local.ok) {
     const d = gitOk(root, 'branch', '-d', branch);
     if (d.ok) report.branchDeleted = '-d (merged)';
-    else { git(root, 'branch', '-D', branch); report.branchDeleted = '-D (squash or rebase merge; tip proven equal to the PR head)'; }
+    else { git(root, 'branch', '-D', branch); report.branchDeleted = '-D (squash or rebase merge; the PR head is proven to contain the tip)'; }
   } else report.branchDeleted = 'no local branch';
 
   // 5. Prune remote-tracking refs.
@@ -111,7 +124,10 @@ function close(root, issue, { branchFlag, dryRun }) {
   if (fs.existsSync(issueWork)) { fs.rmSync(issueWork, { recursive: true, force: true }); report.workDeleted = true; }
   else report.workDeleted = false;
 
-  // 7. Memory files for the skill's model half to condense.
+  // 7. ui-check's copy of the app (D28). Best effort: a leftover one is outside the repo and reused by the next check.
+  try { report.uiKit = removeKit(root) ? 'removed' : 'none'; } catch (e) { report.uiKit = `kept: ${e.message}`; }
+
+  // 8. Memory files for the skill's model half to condense.
   report.memoryFiles = memoryFilesMentioning(root, issue);
   return report;
 }

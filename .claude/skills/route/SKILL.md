@@ -5,11 +5,11 @@ argument-hint: <issue-number> [small]
 disable-model-invocation: true
 ---
 
-# Route: where every issue starts (D27)
+# Route: where every issue starts
 
 Arguments: `$ARGUMENTS`. The first is the issue number; `small` passes through to `/scope`.
 
-Only the owner starts an issue, here. The steps this skill starts (`/scope`, `/close`, `/layout-epic`) run in this same session.
+Only the owner starts an issue, here. The steps this skill starts (`/scope`, `/close`) run in this same session.
 
 ## 1. Read
 
@@ -29,9 +29,7 @@ Read the issue, not the code: routing needs no survey.
 | **Draft first** | It asks for UI, art or content drafted with the owner, and there's no approved file yet | Draft (§3) |
 | **Audit first** | Its scope is to find problems, then fix them ("audit", "check every …", "review all …") | Audit (§3) |
 | **Diagnose first** | A bug no one has reproduced | Diagnose (§3) |
-| **Light lane** | One docs, config or decline change, with no change in behaviour | Invoke `/scope <n> light` |
-| **Epic close** | An Epic issue (its title starts "Epic", or it has an epic label) whose phases are all closed | Invoke `/close <n> epic` |
-| **Lay out the Epic** | An Epic issue with no phase issues yet | Invoke `/layout-epic <n>` |
+| **Epic close** | An Epic issue (its title starts "Epic", or it has an epic label) that has phase issues, all closed | Invoke `/close <n> epic` |
 
 - **State the tier you expect, with its reason** (`scope`'s step 2 rules). Ask only to raise it; `/scope` confirms it.
 - **When the issue fits no route cleanly,** name the two likeliest, recommend one, and ask. That is the only question here.
@@ -51,6 +49,7 @@ Draft, audit and diagnose run in this session, outside plan mode. They change no
 - **Diagnose:**
   - Reproduce the bug with the owner's steps, a test, or read-only runs.
   - Save `.harness/work/<n>/diagnosis.md`: what's known, the leading causes, and what to capture next.
+  - Name the exact check you tested and its result. Recommend only a fix you tested, or mark it "untested" (D28).
   - If it can't be reproduced, offer to park it: comment the diagnosis on the issue and stop. There is no plan to make.
 
 ## Never

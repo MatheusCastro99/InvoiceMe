@@ -2,7 +2,10 @@
 'use strict';
 // S3: validates a handoff (Evidence/OPTIMIZATION_PLAN.md §5.5) or, with --plan, a plan (§5.4).
 // Usage: node .claude/scripts/handoff-check.cjs <file> [--plan] [--verify-head]
+//        node .claude/scripts/handoff-check.cjs --ci <pr> <sha>
 // --verify-head also checks that the PR head is the handed-off SHA and that every requiredCiChecks job passed on it.
+// --ci checks the same for a commit pushed after the review started, without a handoff (D28, #11 §15), and says whether
+// the base makes a branch behind it catch up first (§22).
 // Exit 0 valid · 1 invalid (problems listed) · 3 refused (BLOCKED, or the PR head moved; F3, F5) · 2 error.
 // It fails closed: anything it can't confirm is a problem, not a pass.
 
@@ -13,7 +16,7 @@ const { HarnessError, tag, repoRoot, workDir, loadConfig, log } = require('../li
 
 const MAX_CHARS = { handoff: 8000, plan: 20000 }; // ≈ 2k and 5k tokens at 4 characters per token (§5.2)
 // A plan over 12,000 characters (≈ 3k tokens) is valid with a warning, and fails only over the 20,000 ceiling
-// (D27, #9 §30 X3): on D26, 89 plans were trimmed to the old hard 12k, each a trim and a recheck on Opus.
+// (D27, #9 §30 X3; its wording, D28, #11 §1): on D26, 89 plans were trimmed to the old hard 12k, each a recheck on Opus.
 const PLAN_TARGET = 12000;
 
 const HANDOFF_SECTIONS = ['Commits', 'Checks', 'Deviations from the plan', 'Decisions made inside the plan\'s latitude',
@@ -43,29 +46,54 @@ function requireSections(text, names, problems) {
   return s;
 }
 
-function gh(root, ...args) {
+// gh's JSON. `gh pr checks` exits non-zero while a check is pending or failing but still prints it, so `lenient` reads it.
+function gh(root, args, lenient) {
   const fake = process.env.HARNESS_GH;
-  const [cmd, argv] = fake ? [process.execPath, [fake, ...args]] : ['gh', args];
-  try { return execFileSync(cmd, argv, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
-  catch (e) { throw new HarnessError(`gh ${args.join(' ')} failed: ${String(e.stderr || e.message).trim()}`); }
-}
-
-// The PR's checks on its head, by name. `gh pr checks` exits non-zero while a check is pending or failing,
-// but still prints the JSON, so that output is read rather than treated as an error.
-function prChecks(root, pr) {
-  const fake = process.env.HARNESS_GH;
-  const args = ['pr', 'checks', pr, '--json', 'name,state,bucket'];
   const [cmd, argv] = fake ? [process.execPath, [fake, ...args]] : ['gh', args];
   let out;
   try { out = execFileSync(cmd, argv, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
-  catch (e) { out = String(e.stdout || ''); if (!out.trim()) throw new HarnessError(`gh ${args.join(' ')} failed: ${String(e.stderr || e.message).trim()}`); }
-  try { return JSON.parse(out); } catch (e) { throw new HarnessError(`unreadable gh pr checks output: ${e.message}`); }
+  catch (e) {
+    out = lenient ? String(e.stdout || '').trim() : '';
+    if (!out) throw new HarnessError(`gh ${args.join(' ')} failed: ${String(e.stderr || e.message).trim()}`);
+  }
+  try { return JSON.parse(out); } catch (e) { throw new HarnessError(`unreadable gh output: ${e.message}`); }
 }
 
-// D26 (E5): a required job that didn't run isn't a pass. #30's handoff said "CI: pass" with Lint never run.
-function missingRequired(required, checks) {
+// The PR's head first, since a push GitHub dropped leaves the old head with its old, passing checks; then the required
+// jobs by name, since one that didn't run isn't a pass (D26: #30's handoff said "CI: pass" with Lint never run).
+function headState(root, cfg, pr, sha) {
+  const { headRefOid: current = '', baseRefName: base } = gh(root, ['pr', 'view', pr, '--json', 'headRefOid,baseRefName']);
+  if (!current || !current.startsWith(sha) && !sha.startsWith(current)) return { current, moved: true };
+  const required = cfg.requiredCiChecks || [];
+  const checks = required.length ? gh(root, ['pr', 'checks', pr, '--json', 'name,state,bucket'], true) : [];
   const passed = new Set(checks.filter(c => c.bucket === 'pass' || c.state === 'SUCCESS').map(c => c.name));
-  return required.filter(name => !passed.has(name));
+  return { current, base, missing: required.filter(name => !passed.has(name)) };
+}
+
+// Whether the branch is behind its base, and whether the base then wants it updated before the merge (#11 §22), by its
+// rulesets or its classic protection. What can't be read is said, not guessed.
+function baseNote(root, base, sha) {
+  const name = encodeURIComponent(base);
+  const api = (route, jq) => gh(root, ['api', `repos/{owner}/{repo}/${route}`, '--jq', jq]);
+  let behind, strict;
+  try { behind = api(`compare/${name}...${sha}`, '.behind_by'); } catch { return `couldn't compare the branch with ${base}`; }
+  if (!behind) return `the branch is up to date with ${base}`;
+  const lead = `the branch is ${behind} commit(s) behind ${base}`;
+  try {
+    strict = api(`rules/branches/${name}`, 'any(.[]; .parameters.strict_required_status_checks_policy == true)');
+    if (!strict) try { strict = api(`branches/${name}/protection/required_status_checks`, '.strict'); }
+      catch (e) { if (!/HTTP 404/.test(e.message)) throw e; } // no classic protection
+  } catch { return `${lead}; couldn't read whether ${base} requires an up-to-date branch`; }
+  return strict ? `${lead}, and ${base} requires an up-to-date branch: "Update branch" comes before the merge` : `${lead}, and ${base} doesn't require it to catch up`;
+}
+
+function checkCi(root, cfg, pr, sha) {
+  // Without the list, "passed" would be a claim about jobs nobody named.
+  if (!(cfg.requiredCiChecks || []).length) throw new HarnessError('harness.json names no requiredCiChecks, so there is nothing to check by name');
+  const { current, base, moved, missing } = headState(root, cfg, pr, sha);
+  if (moved) throw new Refuse(`the PR is at ${current}, not ${sha}. If ${sha} was just pushed, GitHub hasn't taken it: its CI hasn't run`);
+  return missing.length ? { problems: [`required CI jobs not passing or not run on ${sha}: ${missing.join(', ')}`] }
+    : { problems: [], note: `CI passed on ${sha}, the PR's head; ${baseNote(root, base, current)}` };
 }
 
 function checkHandoff(root, cfg, text, { verifyHead }) {
@@ -101,14 +129,10 @@ function checkHandoff(root, cfg, text, { verifyHead }) {
 
   // F3: the review is bound to one commit.
   if (verifyHead && head && pr && problems.length === 0) {
-    let current;
-    try { current = JSON.parse(gh(root, 'pr', 'view', pr, '--json', 'headRefOid')).headRefOid; }
-    catch (e) { if (e instanceof HarnessError) throw e; throw new HarnessError(`unreadable gh output: ${e.message}`); }
-    if (!current || !current.startsWith(head) && !head.startsWith(current))
+    const { current, moved, missing } = headState(root, cfg, pr, head);
+    if (moved)
       throw new Refuse(`the PR head moved: handoff says ${head}, the PR is now at ${current}. ` +
         'CI and the review must run on the new head (F3)');
-    const required = cfg.requiredCiChecks || [];
-    const missing = required.length ? missingRequired(required, prChecks(root, pr)) : [];
     if (missing.length) problems.push(`READY needs every required CI job to pass on the head; not passing or not run: ${missing.join(', ')} (D26)`);
   }
   return problems;
@@ -118,6 +142,7 @@ function checkPlan(cfg, text) {
   const problems = [];
   const header = text.match(/^#\s*Plan:\s*#(\d+).*?Tier:\s*(Standard|Small)\b/m);
   if (!header) problems.push('first line must be "# Plan: #<issue> <title> · Tier: Standard | Small"');
+  if (!/^Before review:[ \t]*\S/m.test(text)) problems.push('missing "Before review: none", or the step only the owner can do (D28)');
   if (!/^0\.\s.*\bbuild\b/m.test(text)) problems.push('missing step "0. Invoke the `build` skill …"');
   const s = requireSections(text, PLAN_SECTIONS, problems);
 
@@ -127,8 +152,8 @@ function checkPlan(cfg, text) {
   const body = s.get('Sub-phases') || '';
   const phases = body.split(/^###\s+/m).slice(1);
   if (s.has('Sub-phases') && phases.length === 0) problems.push('Sub-phases needs at least one "### 1. <name>"');
-  // A sub-phase review appends after G2 (D26) doesn't count toward Small's one.
-  const planned = phases.filter(p => !/^\d+\.\s*G2 fixes\b/i.test(p));
+  // A sub-phase added after G1 (D26's G2 fixes, D28's added scope) doesn't count toward Small's one.
+  const planned = phases.filter(p => !/^\d+\.\s*(G2 fixes|Added scope)\b/i.test(p));
   if (header && header[2] === 'Small' && planned.length > 1)
     problems.push(`a Small-tier plan has exactly one sub-phase; this one has ${planned.length} (D18)`);
   phases.forEach((p, i) => {
@@ -154,32 +179,29 @@ function run(root, file, { plan, verifyHead }) {
   if (text.length > MAX_CHARS[kind])
     problems.push(`${kind} is ${text.length} characters; the budget is ${MAX_CHARS[kind]} (≈ ${MAX_CHARS[kind] / 4} tokens, §5.2)` +
       (plan ? '. An amended plan: condense the done sub-phases to their commits and the plan comment\'s link, without asking (D27)' : ''));
-  const warnings = plan && text.length > PLAN_TARGET && text.length <= MAX_CHARS.plan
-    ? [`plan is ${text.length} characters, over the ${PLAN_TARGET} target (≈ ${PLAN_TARGET / 4} tokens); valid, but keep it lean`] : [];
-  return { kind, problems, warnings };
+  const over = plan && text.length > PLAN_TARGET;
+  return { problems, chars: text.length, note: `${kind} is valid${over ? ` (${text.length} characters, over the ${PLAN_TARGET} target; no trim needed)` : ''}` };
 }
 
 if (require.main === module) {
-  const args = process.argv.slice(2);
+  const args = process.argv.slice(2), ci = args[0] === '--ci', [, pr, sha] = args;
   const file = args.find(a => !a.startsWith('--'));
-  const opts = { plan: args.includes('--plan'), verifyHead: args.includes('--verify-head') };
-  if (!file) { console.error(tag('handoff-check', 'usage: handoff-check.cjs <file> [--plan] [--verify-head]')); process.exit(2); }
+  const kind = ci ? 'ci' : args.includes('--plan') ? 'plan' : 'handoff';
+  const done = (code, msg) => { (code ? console.error : console.log)(tag('handoff-check', msg)); process.exit(code); };
+  if (ci ? !/^[0-9a-f]{7,40}$/.test(sha || '') : !file) done(2, 'usage: handoff-check.cjs <file> [--plan] [--verify-head] | --ci <pr> <sha>');
   let root;
+  const record = extra => { if (root) log(root, { tool: 'handoff-check', kind, ...(ci ? { sha } : { file }), ...extra }); };
   try {
     root = repoRoot();
-    const { kind, problems, warnings } = run(root, file, opts);
-    log(root, { tool: 'handoff-check', kind, file, result: problems.length ? 'invalid' : 'valid', problems: problems.length });
-    if (problems.length) {
-      console.error(tag('handoff-check', `${kind} is not valid:\n- ${problems.join('\n- ')}`));
-      process.exit(1);
-    }
-    console.log(tag('handoff-check', `${kind} is valid${warnings.length ? ` (warning: ${warnings.join('; ')})` : ''}`));
-    process.exit(0);
+    const { problems, note, chars } = ci ? checkCi(root, loadConfig(root), pr, sha)
+      : run(root, file, { plan: kind === 'plan', verifyHead: args.includes('--verify-head') });
+    record({ result: problems.length ? 'invalid' : 'valid', problems: problems.length, chars });
+    if (problems.length) done(1, ci ? problems[0] : `${kind} is not valid:\n- ${problems.join('\n- ')}`);
+    done(0, note);
   } catch (e) {
     const refused = e instanceof Refuse;
-    if (root) log(root, { tool: 'handoff-check', file, result: refused ? 'refused' : 'error', message: e.message });
-    console.error(tag('handoff-check', refused ? `REFUSED: ${e.message}` : (e instanceof HarnessError ? e.message : `unexpected error: ${e.stack || e}`)));
-    process.exit(refused ? 3 : 2);
+    record({ result: refused ? 'refused' : 'error', message: e.message });
+    done(refused ? 3 : 2, refused ? `REFUSED: ${e.message}` : (e instanceof HarnessError ? e.message : `unexpected error: ${e.stack || e}`));
   }
 }
 

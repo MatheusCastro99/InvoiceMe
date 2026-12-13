@@ -19,11 +19,10 @@ function git(root, ...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
 }
 
-// [{ status: 'A'|'M'|'D'|'R', file, oldFile? }] for the staged changes, a commit range, or the work tree vs HEAD.
-function changedFiles(root, { staged, range, workTree }) {
+// [{ status: 'A'|'M'|'D'|'R', file, oldFile? }] for the staged changes or a commit range.
+function changedFiles(root, { staged, range }) {
   const args = ['diff', '--name-status', '-M', '-z'];
   if (staged) args.push('--cached');
-  else if (workTree) args.push('HEAD');
   else if (range) args.push(range);
   else throw new HarnessError('pass --staged or --range <base>..<head>');
   const parts = git(root, ...args).split('\0').filter(Boolean);
@@ -90,11 +89,10 @@ function ackedDocs(root) {
   return acked;
 }
 
-// Candidates whose doc is neither part of the change nor acknowledged. H4 reports them with acks off (D27, #9 X6:
-// the harness keeps no stale-docs.md); acks still clear a flag for --fail, as a plain pre-commit hook.
-function unresolved(root, cfg, changes, { acks = true } = {}) {
+// Candidates whose doc is neither part of the change nor acknowledged: what --fail stops on, as a plain pre-commit hook.
+function unresolved(root, cfg, changes) {
   const changedDocs = new Set(changes.filter(c => isDoc(cfg, c.file)).map(c => c.file));
-  const acked = acks ? ackedDocs(root) : new Map();
+  const acked = ackedDocs(root);
   return findCandidates(root, cfg, changes).filter(c => !changedDocs.has(c.doc) && !acked.has(c.doc));
 }
 
