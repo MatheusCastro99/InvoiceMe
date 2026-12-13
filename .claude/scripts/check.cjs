@@ -6,7 +6,8 @@
 // command's own code (124 on timeout), so trimming the output can never turn a failure into a pass.
 
 const path = require('path');
-const { HarnessError, tag, repoRoot, loadConfig, log, runArgv, tail } = require('../lib/harness.cjs');
+const fs = require('fs');
+const { HarnessError, tag, repoRoot, workDir, loadConfig, log, runArgv, tail, fingerprint } = require('../lib/harness.cjs');
 
 const DEFAULT_TIMEOUT = { fast: 120, full: 600 };
 
@@ -38,6 +39,23 @@ async function runCheck(root, id, { print = s => process.stdout.write(s + '\n'),
   return { code: 0, failed: null };
 }
 
+// A passed `full` that ran every `fast` command clears the Stop gate for this exact tree (D28, #11 §35): on D27, 63
+// such repeats took about 20 minutes and never failed.
+const coversFast = cfg => cfg.checks.fast.every(f => cfg.checks.full.some(c =>
+  JSON.stringify([c.run, c.cwd || '.']) === JSON.stringify([f.run, f.cwd || '.'])));
+const treeOf = root => { try { return fingerprint(root); } catch { return null; } };
+
+async function runFull(root) {
+  // The tree it started from: if a check changes it, the gate's fingerprint no longer matches, and the gate runs.
+  const tree = !process.env.HARNESS_CONFIG && coversFast(loadConfig(root)) && treeOf(root);
+  const result = await runCheck(root, 'full');
+  if (result.code === 0 && tree) {
+    fs.mkdirSync(workDir(root), { recursive: true });
+    fs.writeFileSync(path.join(workDir(root), '.lastpass'), tree);
+  }
+  return result;
+}
+
 if (require.main === module) {
   (async () => {
     const id = process.argv[2];
@@ -45,7 +63,7 @@ if (require.main === module) {
     const index = ii >= 0 ? Number(process.argv[ii + 1]) : undefined;
     if (!id || (ii >= 0 && !Number.isInteger(index))) { console.error(tag('check', 'usage: check.cjs <fast|full|id> [--index <n>]')); process.exit(2); }
     try {
-      const { code } = await runCheck(repoRoot(), id, { index });
+      const { code } = id === 'full' && index === undefined ? await runFull(repoRoot()) : await runCheck(repoRoot(), id, { index });
       process.exit(code);
     } catch (e) {
       console.error(tag('check', e instanceof HarnessError ? e.message : `unexpected error: ${e.stack || e}`));

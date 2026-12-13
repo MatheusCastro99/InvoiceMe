@@ -10,6 +10,14 @@ const fs = require('fs');
 const path = require('path');
 const { repoRoot, workDir, log } = require('../lib/harness.cjs');
 
+// The step the plan leaves to the owner before the review, or '' (D28, #11 §27).
+function ownerStep(dir) {
+  let plan = '';
+  try { plan = fs.readFileSync(path.join(dir, 'plan.md'), 'utf8'); } catch { /* no plan here: no step known */ }
+  const step = (plan.match(/^Before review:[ \t]*(\S.*)$/m) || ['', ''])[1].trim();
+  return /^none\b/i.test(step) ? '' : step.slice(0, 120);
+}
+
 function stateLines(root, source) {
   const w = workDir(root);
   if (!fs.existsSync(w)) return [];
@@ -22,15 +30,12 @@ function stateLines(root, source) {
       const check = (fs.readFileSync(blocked, 'utf8').match(/^check:\s*(\S+)/m) || [])[1] || 'a check';
       lines.push(`#${n} is BLOCKED on ${check} → owner decision (see .harness/work/${n}/BLOCKED); don't push or hand off`);
     } else if (fs.existsSync(handoff)) {
+      const step = ownerStep(d);
       lines.push(/^Status:\s*BLOCKED/m.test(fs.readFileSync(handoff, 'utf8'))
         ? `Handoff for #${n} is BLOCKED → owner decision`
-        : `Handoff for #${n} ready; the owner runs /review ${n} on Opus (D27), or /close ${n} once the PR is merged`);
+        : `Handoff for #${n} ready; next is ${step ? `the owner's step (${step}), then ` : ''}/review ${n}, or /close ${n} once the PR is merged`);
     } else if (fs.existsSync(path.join(d, 'plan.md'))) {
-      // A light-lane plan (D27) has no build: the scope session makes the change, so a cleared session never builds it.
-      const light = /^#\s*Plan:.*Lane:\s*light\b/m.test(fs.readFileSync(path.join(d, 'plan.md'), 'utf8'));
-      lines.push(light
-        ? `Light-lane plan for #${n} (.harness/work/${n}/plan.md): no build; once its PR is merged, the owner runs /close ${n}`
-        : source === 'clear'
+      lines.push(source === 'clear'
         ? `Plan for #${n} accepted → Block B: invoke the build skill with .harness/work/${n}/plan.md`
         : `Plan for #${n} in progress (.harness/work/${n}/plan.md); Block B runs only when the owner asks, so don't start it`);
     }

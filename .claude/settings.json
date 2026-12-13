@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "model": "opusplan",
+  "model": "opus",
   "effortLevel": "high",
   "showClearContextOnPlanAccept": true,
   "env": {
@@ -19,6 +19,7 @@
       "Bash(node .claude/scripts/stale-docs.cjs *)",
       "Bash(node .claude/scripts/handoff-check.cjs *)",
       "Bash(node .claude/scripts/close.cjs *)",
+      "Bash(node .claude/scripts/ui-kit.cjs *)",
       "Bash(git push origin *)",
       "Bash(git push -u origin *)",
       "Bash(gh pr create --draft *)",
@@ -73,15 +74,6 @@
       {
         "matcher": "Bash",
         "hooks": [
-          {
-            "type": "command",
-            "if": "Bash(git commit *)",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/docs-gate.cjs"
-            ],
-            "timeout": 30
-          },
           {
             "type": "command",
             "command": "node",

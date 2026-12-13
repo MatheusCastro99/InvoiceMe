@@ -17,8 +17,9 @@ The `builder` agent runs this skill on Sonnet (D12), apart from the main session
 
 - **Run every command in the foreground and wait for it.** Don't background a command or end your turn while one runs: ending your turn returns you to the main session. A finish guard sends you back unless there's a handoff, `BLOCKED`, or a `QUESTION:` line.
 - **You can't ask the owner.** If rule 4 below stops you, commit nothing past the gap and end your reply with one line: `QUESTION: <the question>`. The main session relays it.
+- **A `## Launch` section isn't yours:** `/close` runs it after the merge.
 - **Resuming:** started again with an answer after the issue number in the arguments, treat each sub-phase already committed (one `(#<n>)` commit each, in plan order) as done and continue with the next.
-- **Amending (`<n> amend`, from `review` after G2, D26):** the plan now ends with a `G2 fixes` sub-phase; the ones before it are done. Skip Start steps 2–3 (the plan is posted and you're on the PR branch) and the PR in Exit step 2 (it exists: just push); post just the new sub-phase to the issue instead. Build it, then exit as below: the handoff is for the new head, with the fixes under Commits. End with `MAIN SESSION: run the narrow re-review for #<n> (review step 5).` on either tier, in place of step 6's lines.
+- **Amending (`<n> amend`, D26):** the plan now ends with a sub-phase added after G1: `G2 fixes` (from `review`) or `Added scope` (the owner's, before the review, D28). The ones before it are done. Skip Start steps 2–3 (the plan is posted and you're on the PR branch) and the PR in Exit step 2 (it exists: just push); post just the new sub-phase to the issue instead. Build it, then exit as below: the handoff is for the new head, with the new commits under Commits. After `G2 fixes`, end with `MAIN SESSION: run the narrow re-review for #<n> (review step 5).` in place of step 6's lines. `Added scope` goes into the full review, so it ends with step 6's.
 
 ## Start
 
@@ -42,7 +43,7 @@ The `builder` agent runs this skill on Sonnet (D12), apart from the main session
    - A doc that is still accurate stays as it is; list it in the handoff's Docs as "left unchanged", with why.
    - Also check the docs the plan listed: the script can't see drift that names no path.
    - Update a doc line the change makes untrue even when the plan limits the files: the plan's file list scopes the code, not the docs it falsifies. List the line under the handoff's Docs.
-5. **Commit**, one commit per sub-phase: `<type>: <summary> (#<n>)`. The docs gate reports a flagged doc the commit doesn't carry; it doesn't block (D27).
+5. **Commit**, one commit per sub-phase: `<type>: <summary> (#<n>)`.
 
 The Stop gate won't let you stop while fast checks fail. After 3 failures it writes `BLOCKED`. Then:
 
@@ -87,9 +88,10 @@ Anything the plan doesn't cover stops the work: a behaviour change, a new depend
    - Validate it with `node .claude/scripts/handoff-check.cjs .harness/work/<n>/handoff.md --verify-head`, and fix it until it passes.
    - Post it to the issue (`gh issue comment <n> --body-file …`). In the posted copy, replace anything security-sensitive with "withheld"; keep it in the local file.
    - **Before posting anything** (the handoff, a PR body, a comment), search it for each detail the plan says never to quote, and take out any you find (D26). A posted comment that carries one is deleted (`gh api -X DELETE repos/{owner}/{repo}/issues/comments/<id>`) and posted again, never edited: GitHub keeps the edit history.
-6. **Then stop. Don't run `review` yourself:** G2 is triaged on Opus, outside the fork (D22). Take the tier from the plan's first line (`Tier: Standard` or `Tier: Small`) and end with that tier's line only (D25).
-   - **Standard:** tell the owner to run `/model opus`, then `/review <n>`, in this same session, with no `/clear`: the build ran forked, so this session is still near its start (D27).
-   - **Small:** end your reply with `MAIN SESSION: run the review skill for #<n> now (Small tier, this session).`
+6. **Then stop. Don't run `review` yourself:** G2 is triaged on Opus, outside the fork (D22). On either tier, end with the line the plan's `Before review:` calls for (D28):
+   - **`none`:** `MAIN SESSION: run the review skill for #<n> now, in this session.`
+   - **A step:** `MAIN SESSION: before the review of #<n>, ask the owner to <the step>. Don't start the review yet.`
+   - **No such line:** `MAIN SESSION: the plan for #<n> has no "Before review" line; ask the owner whether anything comes before the review.`
 
 ## Never
 

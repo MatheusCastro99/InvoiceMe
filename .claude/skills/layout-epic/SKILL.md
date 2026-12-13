@@ -1,6 +1,6 @@
 ---
 name: layout-epic
-description: Lays out an Epic in GitHub Issues from the project's Roadmap, as the Epic issue and one issue per phase. Started by /route on an Epic issue with no phases yet, or as /layout-epic <epic-issue>.
+description: Lays out an Epic in GitHub Issues from the project's Roadmap, as the Epic issue and one issue per phase. Invoke as /layout-epic <epic-issue>.
 argument-hint: <epic-issue-number>
 ---
 

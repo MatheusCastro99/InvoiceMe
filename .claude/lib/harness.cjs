@@ -35,6 +35,20 @@ function validateCommand(c, where) {
     throw new HarnessError(`${where}.timeoutSec must be a positive number`);
 }
 
+// How `ui-kit` installs, builds and starts a web app at one commit, on throwaway data (D28, #11 §5).
+function validateUi(ui) {
+  if (!ui || typeof ui !== 'object') throw new HarnessError('ui must hold an object');
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+/.test(ui.url || '')) throw new HarnessError('ui.url must be a local address with a port, like "http://localhost:3217"');
+  for (const key of ['setup', 'build', 'start']) {
+    if (ui[key] === undefined && key !== 'start') continue;
+    if (!Array.isArray(ui[key]) || (key === 'start' && !ui[key].length)) throw new HarnessError(`ui.${key} must be a list of commands`);
+    ui[key].forEach((c, i) => validateCommand(c, `ui.${key}[${i}]`));
+  }
+  if (ui.env !== undefined && !(ui.env && typeof ui.env === 'object' && Object.values(ui.env).every(v => typeof v === 'string')))
+    throw new HarnessError('ui.env must map names to strings');
+  if (ui.block !== undefined && !isStrArray(ui.block)) throw new HarnessError('ui.block must be a list of URL globs');
+}
+
 function validateConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') throw new HarnessError('harness.json must hold an object');
   if (typeof cfg.defaultBranch !== 'string' || !cfg.defaultBranch) throw new HarnessError('defaultBranch is required');
@@ -56,6 +70,7 @@ function validateConfig(cfg) {
   }
   // D27 removed reviewOnReady (#9 §30 X5): no project used it, and a leftover would silently do nothing.
   if (cfg.reviewOnReady !== undefined) throw new HarnessError('reviewOnReady was removed in D27; delete it from harness.json');
+  if (cfg.ui !== undefined) validateUi(cfg.ui);
   if (cfg.docs !== undefined && !isStrArray(cfg.docs)) throw new HarnessError('docs must be a list of globs');
   if (cfg.docmap !== undefined) {
     if (typeof cfg.docmap !== 'object') throw new HarnessError('docmap must map globs to doc lists');
@@ -120,15 +135,18 @@ function killTree(child) {
   }
 }
 
+// Starts one argv command the way every check runs: no shell, except the quoted one Windows shims need.
+const spawnArgv = (argv, opts) => process.platform === 'win32'
+  ? spawn([resolveWindowsProgram(argv[0]), ...argv.slice(1)].map(quoteForCmd).join(' '), { ...opts, shell: true, windowsHide: true })
+  : spawn(argv[0], argv.slice(1), { ...opts, detached: true });
+
 // Runs one argv command. Resolves { code, output, timedOut, ms }; the code is the process's own.
-function runArgv(argv, { cwd, timeoutSec = 300 } = {}) {
+function runArgv(argv, { cwd, timeoutSec = 300, env } = {}) {
   return new Promise(resolve => {
     const started = Date.now();
     let child;
     try {
-      child = process.platform === 'win32'
-        ? spawn([resolveWindowsProgram(argv[0]), ...argv.slice(1)].map(quoteForCmd).join(' '), { cwd, shell: true, windowsHide: true })
-        : spawn(argv[0], argv.slice(1), { cwd, detached: true });
+      child = spawnArgv(argv, { cwd, env });
     } catch (e) {
       return resolve({ code: 127, output: String(e.message || e), timedOut: false, ms: 0 });
     }
@@ -232,5 +250,5 @@ function fingerprint(root) {
 
 module.exports = {
   HarnessError, tag, repoRoot, workDir, loadConfig, validateConfig, log,
-  runArgv, tail, readHookInput, globToRegExp, matchesGlob, toPosix, activeIssue, fingerprint,
+  runArgv, spawnArgv, killTree, tail, readHookInput, globToRegExp, matchesGlob, toPosix, activeIssue, fingerprint,
 };

@@ -28,9 +28,11 @@ async function main() {
 
   let fp = null;
   try { fp = fingerprint(root); } catch { /* can't prove nothing changed, so run the checks */ }
-  if (fp && fs.existsSync(lastPassFile) && fs.readFileSync(lastPassFile, 'utf8').trim() === fp) return;
-
   const state = readJson(stateFile, { failures: 0 });
+  // A recorded pass (this gate's, or a passed `full`'s, D28) ends it, unless a failure count or BLOCKED is still to clear.
+  if (fp && !state.failures && !fs.existsSync(blockedFile) &&
+    fs.existsSync(lastPassFile) && fs.readFileSync(lastPassFile, 'utf8').trim() === fp) return;
+
   if (fp && fs.existsSync(blockedFile) && state.blockedFp === fp) return; // still blocked; nothing changed since
 
   const printed = [];
