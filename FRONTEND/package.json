@@ -12,7 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@azure/msal-browser": "^5.31.0",
+    "@azure/msal-browser": "^5.31.1",
     "@azure/msal-react": "^5.9.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
@@ -45,7 +45,7 @@
     "globals": "^17.15.0",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",
