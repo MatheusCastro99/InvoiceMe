@@ -34,11 +34,11 @@ Surfaces and edges, added to the `@theme` block of `FRONTEND/src/index.css` in E
 
 | Token | Value | Use | Contrast measured |
 |---|---|---|---|
-| `canvas` | `#EEF3F1` | the page background; table header rows; read-only fields | `ink` on it 15.92:1 |
+| `canvas` | `#EEF3F1` | the page background; table header rows; the fill of a read-only field | `ink` on it 15.92:1 |
 | `glass` | white at 78% | each page's header panel (see Glass) | `ink` on it 12.47:1 at its worst case |
 | `glass-dark` | `primary-hover` at 86% | the navigation bar | white text on it 5.52:1 at its worst case |
 | `glass-edge` | white at 55% | the 1px edge of a glass surface | decorative, none needed |
-| `line` | `#D3DDD8` | borders, table rules, card dividers | on white 1.39:1: decorative only, never a control's only edge |
+| `line` | `#D3DDD8` | borders, table rules, card dividers | on white 1.39:1: decorative only, never a field's or select's only edge |
 | `field-border` | `#7F918A` | the edge of a text field and of a select | on white 3.32:1 |
 | `danger-soft` | `#FEF3F2` | the hover background of a quiet delete action, and an error icon's chip | `danger` on it 6.05:1 |
 | `shadow-card` | two layers tinted with `primary-hover`: `0 1px 2px` at 6% and `0 6px 20px -8px` at 18% | the shadow of paper and of glass | none |
@@ -46,7 +46,7 @@ Surfaces and edges, added to the `@theme` block of `FRONTEND/src/index.css` in E
 A color the draft design used once is folded onto these: an inner table rule and an avatar edge use `line`, a read-only field uses `canvas`, a danger hover edge uses `danger`.
 
 ### Contrast
-Measured with WCAG 2.x relative luminance, from the token values, compositing alpha flat over the stated backdrop. Glass is measured at its worst case: light glass is white at 78% over `primary-hover`, the darkest backdrop it can sit on (rgb 200, 220, 214); dark glass is `primary-hover` at 86% over white, the lightest backdrop it can sit on (rgb 41, 117, 96). The `saturate()` backdrop filter is not in these figures; Epic 4's UI check measures on the rendered page. Text needs 4.5:1 (3:1 for large text); the edge of a control and an icon that carries meaning need 3:1.
+Measured with WCAG 2.x relative luminance, from the token values, compositing alpha flat over the stated backdrop. Glass is measured at its worst case: light glass is white at 78% over `primary-hover`, the darkest backdrop it can sit on (rgb 200, 220, 214); dark glass is `primary-hover` at 86% over white, the lightest backdrop it can sit on (rgb 41, 117, 96). The `saturate()` backdrop filter is not in these figures; Epic 4's UI check measures on the rendered page. Text needs 4.5:1 (3:1 for large text); the edge of a text field or select and an icon that carries meaning need 3:1. A button whose text names it needs no edge.
 
 Where the browser can't blur or the user asks for reduced transparency, glass falls back to a solid color: light glass becomes white and dark glass becomes `primary-hover`, so the white rows and the white-on-`primary-hover` row apply.
 
@@ -78,7 +78,7 @@ Where the browser can't blur or the user asks for reduced transparency, glass fa
 | `danger` on white | an invalid field's edge, an error icon | 6.57:1 | 3:1 | allowed |
 | `line` on white | a border, a table rule, a divider | 1.39:1 | none | decorative only |
 
-Rules that follow: only `ink` and `muted` text sits on light glass, and only white text on dark glass; `primary` text is never placed on glass. Text fields sit on paper (white), not on `canvas`. `line` is never the only edge of a control or the only thing marking a state.
+Rules that follow: only `ink` and `muted` text sits on light glass, and only white text on dark glass; `primary` text is never placed on glass. Text fields sit on paper (white), not on `canvas`. `line` is never the only edge of a field or select or the only thing marking a state.
 
 ### Type scale
 | Role | Classes |
@@ -112,7 +112,7 @@ Anything the user reads figures off or types into sits on paper: customer cards,
 ### Glass
 Glass is used in two places only:
 - the navigation bar, in dark glass (`glass-dark`, white text);
-- each page's header panel, in light glass (`glass`), with `rounded-2xl`, a `glass-edge` border, an inset top highlight (white at 70%) and `shadow-card`; only `ink` and `muted` text sits on it.
+- each page's header panel, in light glass (`glass`), with `rounded-2xl`, a `glass-edge` border, an inset top highlight (white at 70%) and `shadow-card`; only `ink` and `muted` text sits on it. Buttons may sit on it: their text is on their own fill, so the button rows of the Contrast table apply, and a `primary` fill's edge against light glass is 3.83:1 at its worst case.
 
 Both blur what is behind them (`backdrop-blur-lg`). Behind them, at the top of the page, is a decorative molten backdrop of blurred `primary`, `primary-hover` and `primary-soft` shapes that fades into `canvas`; it is hidden from assistive technology (`aria-hidden`).
 
@@ -125,11 +125,11 @@ Never glass: cards, tables, forms, dialogs, toasts and the invoice PDF, which ha
   - Danger: `danger` fill, white text; only in a confirming dialog.
   - Quiet: no fill, `muted` text, `primary-soft` on hover; a quiet delete is `danger` text on `danger-soft` on hover.
   - Small size for table rows and cards (`text-sm`). Disabled is half opacity. A target is at least 24×24px.
-- Fields: the label sits above, in the Label role. A text field or select has a `field-border` edge on white; its focus is a 2px `primary` outline. Read-only is on `canvas`. A money field is right-aligned and `tabular-nums`. State is never by color alone:
+- Fields: the label sits above, in the Label role. A text field or select has a `field-border` edge on white; its focus is a 2px `primary` outline. A read-only field has a `canvas` fill, still sits on paper with its `field-border` edge against white, and its label or a lock icon says it can't be edited. A money field is right-aligned and `tabular-nums`. State is never by color alone:
   - Valid: a `primary` edge, a check icon and words.
   - Invalid: a `danger` edge with `aria-invalid`, an icon, and a message tied to the field with `aria-describedby`.
   - A switch is MUI's, `primary` when on.
-- Tables: as in "Finance theme on screen". An expandable row has a labelled toggle with `aria-expanded`. An icon-only action carries an accessible name. The current page in the pagination is a `primary` fill with white text. An invoice of a deleted customer carries a "Deleted customer" tag (`text-xs`, `muted`, a `line` edge, `rounded-full`).
+- Tables: as in "Finance theme on screen". An expandable row has a labelled toggle with `aria-expanded`. An icon-only action carries an accessible name. The current page in the pagination is a `primary` fill with white text in `font-semibold`, marked with `aria-current="page"`. An invoice of a deleted customer carries a "Deleted customer" tag (`text-xs`, `muted`, a `line` edge, `rounded-full`).
 - Empty: an icon, a title, one sentence on what to do next, and one action.
 - Loading: a skeleton in `line` that keeps the shape of what will load; static under reduced motion; announced with `role="status"`.
 - Failed: what happened, what to do, and a "Try again" button.
