@@ -1,3 +1,5 @@
+/* MUI's styles sit in the `mui` layer: above Tailwind's base, below its utilities, so a utility on a page still wins. */
+@layer theme, base, mui, components, utilities;
 @import 'tailwindcss';
 
 @theme {
@@ -7,6 +9,43 @@
   --color-ink: #0F172A;
   --color-muted: #475569;
   --color-danger: #B42318;
+
+  /* Surface tokens (UI_Guidelines.md, "Surface tokens") */
+  --color-canvas: #EEF3F1;
+  --color-glass: rgb(255 255 255 / 0.78);
+  --color-glass-dark: color-mix(in srgb, var(--color-primary-hover) 86%, transparent);
+  --color-glass-edge: rgb(255 255 255 / 0.55);
+  --color-line: #D3DDD8;
+  --color-field-border: #7F918A;
+  --color-danger-soft: #FEF3F2;
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-primary-hover) 6%, transparent),
+    0 6px 20px -8px color-mix(in srgb, var(--color-primary-hover) 18%, transparent);
+}
+
+/* Paper: the surface of anything the user reads figures off or types into (UI_Guidelines.md, "Cards") */
+@utility paper {
+  @apply rounded-xl border border-line bg-white shadow-card;
+}
+
+/* Light glass: a page's header panel. Never on cards, tables, forms, dialogs or toasts. */
+@utility glass-panel {
+  @apply rounded-2xl border border-glass-edge bg-glass backdrop-blur-lg;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), var(--shadow-card);
+}
+
+/* Glass falls back to a solid color where the browser can't blur or the user asks for reduced transparency */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel {
+    background-color: white;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel {
+    background-color: white;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /*
@@ -29,7 +68,7 @@
 
 @layer base{
   body{
-    @apply bg-slate-400;
+    @apply bg-canvas;
   }
   html{
     scroll-behavior: smooth;

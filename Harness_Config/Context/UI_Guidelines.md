@@ -30,7 +30,7 @@ Feels:
 The figures above assume content on a white surface; "Contrast" below gives every other surface. `white` is the text color on `primary`, `primary-hover` and `danger`.
 
 ### Surface tokens
-Surfaces and edges, added to the `@theme` block of `FRONTEND/src/index.css` in Epic 4's phase 4.2 (#206). "Paper" is the role name for a `white` surface, not a token.
+Surfaces and edges, in the `@theme` block of `FRONTEND/src/index.css` (added in Epic 4's phase 4.2, #206). "Paper" is the role name for a `white` surface, not a token.
 
 | Token | Value | Use | Contrast measured |
 |---|---|---|---|
@@ -208,7 +208,7 @@ Notes:
 - Account: while signed in, the navigation bar shows the signed-in name and a "Sign out" button
 
 ## Design system
-Lives in: Tailwind utility classes in the JSX, and `FRONTEND/src/index.css` for the few custom classes. Components come from MUI (`@mui/material`, `@mui/x-date-pickers`) and `flowbite-react`, with FontAwesome icons. The six color tokens live in the `@theme` block of `FRONTEND/src/index.css`; the surface tokens join them there in Epic 4's phase 4.2 (#206), where they are first used. New screens use the tokens, and Tailwind's default steps, preferring the roles above. Existing pages keep their current classes until Epic 4 restyles them.
+Lives in: Tailwind utility classes in the JSX, and `FRONTEND/src/index.css` for the few custom classes. Components come from MUI (`@mui/material`, `@mui/x-date-pickers`) and `flowbite-react`, with FontAwesome icons. The six color tokens and the surface tokens live in the `@theme` block of `FRONTEND/src/index.css`, the one place a color is defined. MUI reads them through `FRONTEND/src/theme.js`, whose palette points at those CSS variables and whose component defaults are the button kinds below (primary is `contained`, secondary `outlined`, danger `contained` with `color="error"`, quiet `text`); a MUI button takes its kind from `variant` and `color`, with no color classes. Paper and light glass are two Tailwind utilities in `index.css`, `paper` and `glass-panel`; use them rather than repeating their classes. New screens use the tokens, and Tailwind's default steps, preferring the roles above. Existing pages keep their current classes until Epic 4 restyles them.
 
 Rules:
 - New screens and components take their components from MUI (ADR-011).

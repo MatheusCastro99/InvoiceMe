@@ -42,7 +42,8 @@ InvoiceMe/
 
 ### FRONTEND/
 React single-page app built with Vite (ES modules), styled with Tailwind.
-- src/main.jsx: installs the auth interceptors, finishes a sign-in that came back from Microsoft, and mounts the app inside `BrowserRouter` (and `MsalProvider` when Entra is configured)
+- src/main.jsx: installs the auth interceptors, finishes a sign-in that came back from Microsoft, and mounts the app inside `BrowserRouter` (and `MsalProvider` when Entra is configured), wrapped in MUI's `StyledEngineProvider` (its styles in the `mui` CSS layer) and the `ThemeProvider` for `theme.js`
+- src/theme.js: the MUI theme: its palette points at the color CSS variables in `index.css` (no color is defined here) and its component defaults are the button kinds, the field edges and the selected pagination item
 - src/App.jsx: the routes (`/signin` outside the guard, the seven pages inside `RequireAuth`), the business profile provider around everything, the navigation bar with the link to `/business`, the signed-in name and "Sign out", and the toast container
 - src/config/apiConfig.js: every API endpoint URL, as `API_ENDPOINTS`, built from `VITE_API_BASE_URL`
 - src/config/authConfig.js: the sign-in settings from the `VITE_ENTRA_*` variables (ADR-014), `AUTH_MODE` (`entra`, `dev` or `none`) and the MSAL client; the dev mode exists only in a dev-server run
