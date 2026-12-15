@@ -33,7 +33,8 @@ const VITE_FILE = path.join(FRONTEND_DIR, "node_modules", "vite", "bin", "vite.j
 
 const START_TIMEOUT_MS = 60000;
 const STOP_TIMEOUT_MS = 5000;
-// A Ctrl+C reaches the children too; this is how long the launcher waits before it takes a child's exit as a failure
+// How long the launcher waits before it takes a child's exit as a failure: on macOS and Linux a Ctrl+C reaches the
+// children too. On Windows it doesn't (they run without a console), so stop() is what ends them there.
 const EXIT_GRACE_MS = 300;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -57,12 +58,13 @@ const apiEnv = ({ baseEnv, mongoUrl, signerEnv, port, frontendUrl = FRONTEND_URL
   return { ...env, ...signerEnv, MONGO_URL: mongoUrl, PORT: String(port), FRONTEND_URL: frontendUrl };
 };
 
-// Whether nothing listens on the port: tried on all interfaces, then on the loopback address alone
+// Whether nothing listens on the port: tried on all interfaces, then on each loopback address alone (on Windows a
+// listener on one address does not always collide with a wildcard probe). A machine without IPv6 skips "::1".
 const isPortFree = async (port) => {
-  for (const host of [undefined, "127.0.0.1"]) {
+  for (const host of [undefined, "127.0.0.1", "::1"]) {
     const free = await new Promise((resolve) => {
       const probe = net.createServer();
-      probe.once("error", () => resolve(false));
+      probe.once("error", (err) => resolve(err.code === "EADDRNOTAVAIL" || err.code === "EAFNOSUPPORT"));
       probe.listen(port, host, () => probe.close(() => resolve(true)));
     });
     if (!free) return false;
@@ -136,11 +138,13 @@ const waitForHttp = async ({ url, state, timeoutMs = START_TIMEOUT_MS }) => {
  * @param {object} options.env the child's whole environment, normally from apiEnv(); env.PORT is the port
  * @param {(line: string) => void} [options.onOutput] gets each line the child prints
  * @param {number} [options.timeoutMs]
+ * @param {(proc: object) => void} [options.onSpawn] gets the process as soon as it starts, so a stop can end it
  * @returns {Promise<{ port: number, child: object, state: object, stop: () => Promise<void> }>}
  */
-const startApi = async ({ cwd, env, onOutput, timeoutMs }) => {
+const startApi = async ({ cwd, env, onOutput, timeoutMs, onSpawn }) => {
   const port = Number(env.PORT);
   const proc = spawnNode({ args: [SERVER_FILE], cwd, env, name: "The API", onOutput });
+  if (onSpawn) onSpawn(proc);
   try {
     await waitForHttp({ url: `http://127.0.0.1:${port}/health`, state: proc.state, timeoutMs });
   } catch (err) {
@@ -150,7 +154,7 @@ const startApi = async ({ cwd, env, onOutput, timeoutMs }) => {
   return { port, ...proc, stop: () => stopChild(proc) };
 };
 
-const startVite = async ({ env, onOutput }) => {
+const startVite = async ({ env, onOutput, onSpawn }) => {
   const proc = spawnNode({
     args: [VITE_FILE, "--port", String(VITE_PORT), "--strictPort"],
     cwd: FRONTEND_DIR,
@@ -158,6 +162,7 @@ const startVite = async ({ env, onOutput }) => {
     name: "The frontend",
     onOutput,
   });
+  if (onSpawn) onSpawn(proc);
   try {
     await waitForHttp({ url: FRONTEND_URL, state: proc.state });
   } catch (err) {
@@ -235,11 +240,16 @@ const isoDaysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString(
  */
 const seedSandbox = async (baseUrl, token) => {
   const send = async (step, method, route, body) => {
-    const res = await fetch(`${baseUrl}/api/v2${route}`, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    let res;
+    try {
+      res = await fetch(`${baseUrl}/api/v2${route}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (err) {
+      throw new Error(`Seeding failed at "${step}": ${err.cause?.message || err.message}`);
+    }
     const payload = await res.json().catch(() => ({}));
     if (!res.ok || payload.success === false) {
       throw new Error(`Seeding failed at "${step}": ${res.status} ${payload.message || ""}`.trim());
@@ -320,9 +330,15 @@ const main = async () => {
   process.on("SIGINT", () => stop(0));
   process.on("SIGTERM", () => stop(0));
 
-  // A part that exits on its own takes the rest down (after a short wait: Ctrl+C ends the children too)
-  const watch = (proc) => {
+  // Each child is listed as soon as it starts, so a stop during start-up ends it too (a child that starts after
+  // the stop began is ended at once)
+  const register = (proc) => {
     children.push(proc);
+    if (stopping) stopChild(proc).catch(() => {});
+  };
+
+  // A part that exits on its own takes the rest down (after a short wait: on macOS and Linux Ctrl+C ends the children too)
+  const watch = (proc) => {
     proc.state.exit.then(() => {
       setTimeout(() => {
         if (!stopping) fail(`${proc.state.name} stopped (${proc.state.exitCode}). Stopping everything.`);
@@ -357,6 +373,7 @@ const main = async () => {
         port: API_PORT,
       }),
       onOutput: show("api"),
+      onSpawn: register,
     });
     watch(api);
 
@@ -368,6 +385,7 @@ const main = async () => {
     const vite = await startVite({
       env: { ...process.env, VITE_API_BASE_URL: `http://localhost:${API_PORT}`, VITE_DEV_AUTH_TOKEN: signer.token },
       onOutput: show("vite"),
+      onSpawn: register,
     });
     watch(vite);
 
@@ -375,7 +393,8 @@ const main = async () => {
     console.log(`Sign in opens the app with no Microsoft page. The API is on port ${API_PORT}.`);
     console.log("The data lives in memory and dies with this process. Ctrl+C stops everything.\n");
   } catch (err) {
-    await fail(err.message);
+    // After a Ctrl+C the start-up step it interrupted fails too; that is not worth a message
+    await (stopping || fail(err.message));
   }
 };
 
