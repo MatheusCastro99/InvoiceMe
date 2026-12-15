@@ -89,7 +89,7 @@ const HomePage = () => {
         </div>
       </div>
       <Divider 
-        sx={{fontSize:20, fontWeight:"bold", color:"white", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
+        sx={{fontSize:20, fontWeight:"bold", color:"var(--color-ink)", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
         Company Cards
       </Divider>
       <div className="companyCard">
@@ -127,11 +127,8 @@ const HomePage = () => {
               shape="rounded"
               aria-label="Company cards pages"
               sx={{
-                "& .MuiPaginationItem-root": { color: "#0f172a", fontWeight: "bold", minWidth: 32, height: 32 },
-                "& .MuiPaginationItem-root.Mui-selected": { backgroundColor: "#1d4ed8", color: "#ffffff", border: "2px solid #0f172a" },
-                "& .MuiPaginationItem-root.Mui-selected:hover": { backgroundColor: "#2563eb" },
-                "& .MuiPaginationItem-root.Mui-selected.Mui-focusVisible": { backgroundColor: "#1d4ed8", color: "#ffffff" },
-                "& .MuiPaginationItem-root.Mui-focusVisible": { outline: "2px solid #0f172a", outlineOffset: 2 },
+                "& .MuiPaginationItem-root": { minWidth: 32, height: 32 },
+                "& .MuiPaginationItem-root.Mui-focusVisible": { outline: "2px solid var(--color-ink)", outlineOffset: 2 },
               }}
             />
           </div>
@@ -141,7 +138,7 @@ const HomePage = () => {
         <Collapsible 
           trigger={
             <Divider 
-                sx={{fontSize:20, fontWeight:"bold", color:"white", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
+                sx={{fontSize:20, fontWeight:"bold", color:"var(--color-ink)", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
                 All Invoices ⤵
             </Divider>
           }>

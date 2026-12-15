@@ -42,8 +42,9 @@ InvoiceMe/
 
 ### FRONTEND/
 React single-page app built with Vite (ES modules), styled with Tailwind.
-- src/main.jsx: installs the auth interceptors, finishes a sign-in that came back from Microsoft, and mounts the app inside `BrowserRouter` (and `MsalProvider` when Entra is configured)
-- src/App.jsx: the routes (`/signin` outside the guard, the seven pages inside `RequireAuth`), the business profile provider around everything, the navigation bar with the link to `/business`, the signed-in name and "Sign out", and the toast container
+- src/main.jsx: installs the auth interceptors, finishes a sign-in that came back from Microsoft, and mounts the app inside `BrowserRouter` (and `MsalProvider` when Entra is configured), wrapped in MUI's `StyledEngineProvider` (its styles in the `mui` CSS layer) and the `ThemeProvider` for `theme.js`
+- src/theme.js: the MUI theme: its palette points at the color CSS variables in `index.css` (no color is defined here) and its component defaults are the button kinds, the field edges and the selected pagination item
+- src/App.jsx: the routes (`/signin` outside the guard, the seven pages inside `RequireAuth`), the business profile provider around everything, the navigation bar (one link to Home, "Customers", "New invoice", the link to `/business`, the signed-in name and "Sign out"), the page frame and the toast container
 - src/config/apiConfig.js: every API endpoint URL, as `API_ENDPOINTS`, built from `VITE_API_BASE_URL`
 - src/config/authConfig.js: the sign-in settings from the `VITE_ENTRA_*` variables (ADR-014), `AUTH_MODE` (`entra`, `dev` or `none`) and the MSAL client; the dev mode exists only in a dev-server run
 - src/utils/authSession.js: the current account, the API access token, the dev sign-in flag, and the return path kept in `sessionStorage` across the redirect to Microsoft
@@ -76,6 +77,7 @@ One file per route.
 
 ### FRONTEND/src/components/
 - RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
+- PageBackdrop.jsx: the decorative molten backdrop at the top of every page (blurred `primary` shapes fading into `canvas`, `aria-hidden`), rendered once by `App.jsx`
 - PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
 - Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details
 - TableCustomer.jsx, TableInvoice.jsx, TableDescription.jsx: the customer, invoice and line-item tables

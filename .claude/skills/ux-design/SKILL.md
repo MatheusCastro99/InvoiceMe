@@ -10,7 +10,7 @@ This skill adds a UX lens on top of the session context. It produces a **recomme
 ## 1. Load context
 
 - `Harness_Config/Context/UI_Guidelines.md` is **the authority**: identity, principles, palette, typography, screen purposes. Don't restate it; apply it.
-- Styles: Tailwind utility classes in the JSX, with Tailwind v4's default theme (there is no `tailwind.config`), the six color tokens in the `@theme` block of `FRONTEND/src/index.css` (the surface tokens `canvas`, `glass`, `glass-dark`, `glass-edge`, `line`, `field-border`, `danger-soft` and the `shadow-card` shadow join them there in Epic 4's phase 4.2), and the few custom classes there. The PDF has its own styles in `FRONTEND/src/pdfStyle.jsx`.
+- Styles: Tailwind utility classes in the JSX, with Tailwind v4's default theme (there is no `tailwind.config`), the six color tokens in the `@theme` block of `FRONTEND/src/index.css` (the surface tokens `canvas`, `glass`, `glass-dark`, `glass-edge`, `line`, `field-border`, `danger-soft` and the `shadow-card` shadow are there too), the MUI theme in `FRONTEND/src/theme.js` (its palette points at those CSS variables), and the few custom classes in `index.css`, including the `paper` and `glass-panel` utilities. The PDF has its own styles in `FRONTEND/src/pdfStyle.jsx`.
 - The source of the screen or component being changed, in `FRONTEND/src/pages/` and `FRONTEND/src/components/`.
 
 This lens works from the source. Base findings on it and say what the owner should look at on screen; the builder's UI check (section 4) is where the running app is seen.

@@ -1,3 +1,5 @@
+/* MUI's styles sit in the `mui` layer: above Tailwind's base, below its utilities, so a utility on a page still wins. */
+@layer theme, base, mui, components, utilities;
 @import 'tailwindcss';
 
 @theme {
@@ -7,6 +9,60 @@
   --color-ink: #0F172A;
   --color-muted: #475569;
   --color-danger: #B42318;
+
+  /* Surface tokens (UI_Guidelines.md, "Surface tokens") */
+  --color-canvas: #EEF3F1;
+  --color-glass: rgb(255 255 255 / 0.78);
+  --color-glass-dark: color-mix(in srgb, var(--color-primary-hover) 86%, transparent);
+  --color-glass-edge: rgb(255 255 255 / 0.55);
+  --color-line: #D3DDD8;
+  --color-field-border: #7F918A;
+  --color-danger-soft: #FEF3F2;
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-primary-hover) 6%, transparent),
+    0 6px 20px -8px color-mix(in srgb, var(--color-primary-hover) 18%, transparent);
+}
+
+/* Paper: the surface of anything the user reads figures off or types into (UI_Guidelines.md, "Cards") */
+@utility paper {
+  @apply rounded-xl border border-line bg-white shadow-card;
+}
+
+/* Light glass: a page's header panel. Never on cards, tables, forms, dialogs or toasts. */
+@utility glass-panel {
+  @apply rounded-2xl border border-glass-edge bg-glass backdrop-blur-lg;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), var(--shadow-card);
+}
+
+/* Dark glass: the navigation bar */
+@utility glass-nav {
+  @apply bg-glass-dark backdrop-blur-lg;
+}
+
+/* Glass falls back to a solid color where the browser can't blur or the user asks for reduced transparency */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel {
+    background-color: white;
+  }
+
+  .glass-nav {
+    background-color: var(--color-primary-hover);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel,
+  .glass-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .glass-panel {
+    background-color: white;
+  }
+
+  .glass-nav {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 /*
@@ -29,46 +85,17 @@
 
 @layer base{
   body{
-    @apply bg-slate-400;
+    @apply bg-canvas;
   }
   html{
     scroll-behavior: smooth;
   }
 }
 
-.background {
-  background-attachment: scroll;
-}
-
-.blockInfoStyle {
-  font-size: large;
-  color:#757575;
-}
-
 .rows .row {
   display: inline-block;
 }
 
-.divBar {
-  width:100%;
-  position:relative;
-}
-
-.linkNav {
-  display: inline-block;
-  text-align: center;
-  font-weight: bold;
-  color:white;
-  font-size: 22px;
-  border-radius: 50%;
-}
-
-.logo{
-  display: inline-flex;
-  width: 60px;
-  border-radius: 50%;
-  margin-left: 3%;
-}
 .companyCard {
   min-height: 500px;
 }
@@ -94,7 +121,35 @@
 }
 
 /* Inside the dark nav, the ring is white (MUI Pagination draws its own <nav>, so the app bar is matched by its class) */
-nav.bg-gray-800 .MuiButtonBase-root:focus-visible,
-nav.bg-gray-800 .MuiButtonBase-root.Mui-focusVisible {
+nav.glass-nav .MuiButtonBase-root:focus-visible,
+nav.glass-nav .MuiButtonBase-root.Mui-focusVisible {
   outline-color: white;
+}
+
+/*
+  Toasts (UI_Guidelines.md, "Shared parts"): paper with a 4px left accent bar and an icon in the same
+  color, `primary` on success and `danger` on failure. react-toastify draws the icon and the progress
+  bar from its color variables, so setting those recolors them too. This sheet comes after
+  react-toastify's own (App.jsx imports it first), so these win on equal specificity.
+*/
+:root {
+  --toastify-color-success: var(--color-primary);
+  --toastify-color-error: var(--color-danger);
+  --toastify-text-color-light: var(--color-ink);
+  --toastify-toast-bd-radius: 0.75rem;
+  --toastify-toast-shadow: var(--shadow-card);
+  --toastify-font-family: inherit;
+}
+
+.Toastify__toast {
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--toast-accent, var(--color-line));
+}
+
+.Toastify__toast--success {
+  --toast-accent: var(--toastify-color-success);
+}
+
+.Toastify__toast--error {
+  --toast-accent: var(--toastify-color-error);
 }

@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import { BrowserRouter } from "react-router-dom";
+import { StyledEngineProvider, ThemeProvider } from "@mui/material/styles";
+import GlobalStyles from "@mui/material/GlobalStyles";
+import theme from "./theme";
 import { MsalProvider } from "@azure/msal-react";
 import { msalInstance } from "./config/authConfig";
 import { installAuthInterceptors } from "./utils/authInterceptors";
@@ -24,7 +27,13 @@ const render = () => {
   root.render(
     <React.StrictMode>
       <BrowserRouter>
-        {app}
+        <StyledEngineProvider enableCssLayer>
+          {/* MUI inserts its styles at the top of <head>, ahead of index.css, so the layer order is declared here too */}
+          <GlobalStyles styles="@layer theme, base, mui, components, utilities;" />
+          <ThemeProvider theme={theme}>
+            {app}
+          </ThemeProvider>
+        </StyledEngineProvider>
       </BrowserRouter>
     </React.StrictMode>,
   );

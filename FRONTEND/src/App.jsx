@@ -9,6 +9,7 @@ import SignInPage from "./pages/SignInPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import BusinessPage from "./pages/BusinessPage";
 import BusinessProvider from "./context/BusinessProvider";
+import PageBackdrop from "./components/PageBackdrop";
 import { useBusiness } from "./context/useBusiness";
 import RequireAuth from "./components/RequireAuth";
 import { useAuth } from "./utils/useAuth";
@@ -17,7 +18,11 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import companyLogo from "./assets/InvoiceMeIcon.ico";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome"
-import { faHouse, faBuilding } from "@fortawesome/free-solid-svg-icons"
+import { faBuilding } from "@fortawesome/free-solid-svg-icons"
+
+// A navigation item on dark glass: white text, a white focus ring, and an underline on the current page
+const navItemClass = ({ isActive }) =>
+  `inline-flex items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-sm font-medium text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? "underline underline-offset-4" : ""}`;
 
 // The link to the business screen: the saved business name, cut at about 12rem (the full name is its
 // tooltip and accessible name), or "Add your business" with none. Below the sm width only the icon shows.
@@ -30,9 +35,7 @@ const BusinessNavLink = () => {
       to="/business"
       title={label}
       aria-label={label}
-      className={({ isActive }) =>
-        `inline-flex items-center gap-2 rounded px-2 py-1.5 text-sm font-medium text-white hover:bg-white/10 ${isActive ? "underline underline-offset-4" : ""}`
-      }
+      className={navItemClass}
     >
       <FontAwesomeIcon icon={faBuilding} />
       <span className="hidden max-w-48 truncate sm:inline">{label}</span>
@@ -45,24 +48,36 @@ const App = () => {
 
   return (
     <BusinessProvider>
-      <div className="main h-full">
-        <nav className="bg-gray-800 sticky top-0">
-          <div className="mx-auto p-2 flex justify-between items-center divBar">
-            <Link to={"/"}><img src={companyLogo} className="logo inline-flex "></img></Link>
-            <Link to="/"><h2 className="linkNav inline-flex transition ease-in-out duration-300 hover:scale-110">InvoiceMe Solutions</h2></Link>
-            <div className="flex items-center gap-4">
+      <div className="main relative isolate min-h-screen">
+        <PageBackdrop />
+        <nav className="glass-nav sticky top-0 z-40">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link
+                to="/"
+                aria-label="InvoiceMe, home"
+                className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap rounded text-xl font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <img src={companyLogo} alt="" className="h-10 w-10 rounded-full" />
+                <span>InvoiceMe</span>
+              </Link>
               {status === "signedIn" && (
                 <>
-                  <BusinessNavLink />
-                  <span className="hidden max-w-40 truncate text-sm font-medium text-white sm:inline" title={name}>{name}</span>
-                  <Button variant="outlined" size="small" className="border-white! text-white! hover:bg-white/10! normal-case! font-medium! whitespace-nowrap" onClick={signOut}>Sign out</Button>
+                  <NavLink to="/" end className={navItemClass}>Customers</NavLink>
+                  <NavLink to="/invoice" className={navItemClass}>New invoice</NavLink>
                 </>
               )}
-              <a href=""><FontAwesomeIcon icon={faHouse} className="fa-xl white inline-flex transition ease-in-out duration-300 hover:scale-125" style={{color:"white"}}></FontAwesomeIcon></a>
             </div>
+            {status === "signedIn" && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <BusinessNavLink />
+                <span className="hidden max-w-40 truncate text-sm font-medium text-white sm:inline" title={name}>{name}</span>
+                <Button variant="outlined" size="small" className="border-white! bg-transparent! text-white! hover:bg-white/10! whitespace-nowrap" onClick={signOut}>Sign out</Button>
+              </div>
+            )}
           </div>
         </nav>
-        <div className="container mx-auto p-2 h-full">
+        <div className="mx-auto max-w-7xl px-6 py-6">
         <Routes>
           <Route path="signin" element={<SignInPage/>} />
           <Route path="*" element={<NotFoundPage/>} />
