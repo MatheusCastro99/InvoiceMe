@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last updated: 2026-12-08
+Last updated: 2026-12-15
 
 ## Purpose
 The interface and experience guardrails for InvoiceMe. They keep every screen in line with the [Project Vision](../../Docs/Project_Vision.md): a customer and invoice tracking web application for small businesses.
@@ -11,10 +11,11 @@ Feels:
 - Finance-like: the look and palette of a financial tool
 
 ## Visual direction
-- Color: "Clear emerald", six semantic tokens (below). States such as valid, invalid and selected are never shown by color alone: they also carry text or an icon.
+- Color: "Clear emerald", six semantic tokens and a few surface tokens (below). States such as valid, invalid and selected are never shown by color alone: they also carry text or an icon.
 - Typeface: Tailwind's default system sans (`font-sans`); no web font. Money is shown in tabular figures (`tabular-nums`) and right-aligned in tables.
 - Type scale: roles on Tailwind's default sizes, with no size tokens.
 - Spacing: Tailwind's 4px steps, with no spacing tokens.
+- Window widths: 768px (`md`) and wider, from a desktop down to a tablet; there is no phone layout. Content is centred, at most `max-w-7xl` wide, with `px-6` at its sides.
 
 ### Palette
 | Token | Hex | Use | Contrast measured |
@@ -26,7 +27,58 @@ Feels:
 | `muted` | `#475569` | supporting text, labels, captions | on white 7.58:1 |
 | `danger` | `#B42318` | delete buttons, invalid-field border and message, error text | white text on it 6.57:1 |
 
-The contrast figures assume content on a white surface; `white` is the text color on `primary`, `primary-hover` and `danger`.
+The figures above assume content on a white surface; "Contrast" below gives every other surface. `white` is the text color on `primary`, `primary-hover` and `danger`.
+
+### Surface tokens
+Surfaces and edges, added to the `@theme` block of `FRONTEND/src/index.css` in Epic 4's phase 4.2 (#206). "Paper" is the role name for a `white` surface, not a token.
+
+| Token | Value | Use | Contrast measured |
+|---|---|---|---|
+| `canvas` | `#EEF3F1` | the page background; table header rows; read-only fields | `ink` on it 15.92:1 |
+| `glass` | white at 78% | each page's header panel (see Glass) | `ink` on it 12.47:1 at its worst case |
+| `glass-dark` | `primary-hover` at 86% | the navigation bar | white text on it 5.52:1 at its worst case |
+| `glass-edge` | white at 55% | the 1px edge of a glass surface | decorative, none needed |
+| `line` | `#D3DDD8` | borders, table rules, card dividers | on white 1.39:1: decorative only, never a control's only edge |
+| `field-border` | `#7F918A` | the edge of a text field and of a select | on white 3.32:1 |
+| `danger-soft` | `#FEF3F2` | the hover background of a quiet delete action, and an error icon's chip | `danger` on it 6.05:1 |
+| `shadow-card` | two layers tinted with `primary-hover`: `0 1px 2px` at 6% and `0 6px 20px -8px` at 18% | the shadow of paper and of glass | none |
+
+A color the draft design used once is folded onto these: an inner table rule and an avatar edge use `line`, a read-only field uses `canvas`, a danger hover edge uses `danger`.
+
+### Contrast
+Measured with WCAG 2.x relative luminance, from the token values, compositing alpha flat over the stated backdrop. Glass is measured at its worst case: light glass is white at 78% over `primary-hover`, the darkest backdrop it can sit on (rgb 200, 220, 214); dark glass is `primary-hover` at 86% over white, the lightest backdrop it can sit on (rgb 41, 117, 96). The `saturate()` backdrop filter is not in these figures; Epic 4's UI check measures on the rendered page. Text needs 4.5:1 (3:1 for large text); the edge of a control and an icon that carries meaning need 3:1.
+
+Where the browser can't blur or the user asks for reduced transparency, glass falls back to a solid color: light glass becomes white and dark glass becomes `primary-hover`, so the white rows and the white-on-`primary-hover` row apply.
+
+| Pair | Use | Ratio | Needs | Result |
+|---|---|---|---|---|
+| `ink` on white | body text and headings on paper | 17.85:1 | 4.5:1 | allowed |
+| `ink` on `canvas` | text on the page background | 15.92:1 | 4.5:1 | allowed |
+| `ink` on `primary-soft` | text on a highlighted row | 16.95:1 | 4.5:1 | allowed |
+| `ink` on light glass | page title on a header panel | 12.47:1 | 4.5:1 | allowed |
+| `muted` on white | supporting text, labels, captions on paper | 7.58:1 | 4.5:1 | allowed |
+| `muted` on `canvas` | table header text | 6.76:1 | 4.5:1 | allowed |
+| `muted` on `primary-soft` | supporting text on a highlighted row; quiet button on hover | 7.19:1 | 4.5:1 | allowed |
+| `muted` on light glass | a header panel's supporting line | 5.29:1 | 4.5:1 | allowed |
+| `primary` on white | links, valid-field message | 5.48:1 | 4.5:1 | allowed |
+| `primary` on `canvas` | a link on the page background | 4.89:1 | 4.5:1 | allowed |
+| `primary` on `primary-soft` | a link on a highlighted row | 5.21:1 | 4.5:1 | allowed |
+| `primary` on light glass | a link on a header panel | 3.83:1 | 4.5:1 | not allowed |
+| `primary-hover` on `primary-soft` | an avatar's initials | 7.29:1 | 4.5:1 | allowed |
+| `danger` on white | error text, invalid-field message | 6.57:1 | 4.5:1 | allowed |
+| `danger` on `canvas` | error text on the page background | 5.86:1 | 4.5:1 | allowed |
+| `danger` on `danger-soft` | a quiet delete action on hover | 6.05:1 | 4.5:1 | allowed |
+| white on `primary` | primary button, current page | 5.48:1 | 4.5:1 | allowed |
+| white on `primary-hover` | primary button on hover; solid navigation bar | 7.68:1 | 4.5:1 | allowed |
+| white on `danger` | danger button | 6.57:1 | 4.5:1 | allowed |
+| white on dark glass | navigation bar text | 5.52:1 | 4.5:1 | allowed |
+| `field-border` on white | a text field's or select's edge | 3.32:1 | 3:1 | allowed |
+| `field-border` on `canvas` | a field's edge on the page background | 2.96:1 | 3:1 | not allowed |
+| `primary` on white | a valid field's edge, the focus outline, a check icon | 5.48:1 | 3:1 | allowed |
+| `danger` on white | an invalid field's edge, an error icon | 6.57:1 | 3:1 | allowed |
+| `line` on white | a border, a table rule, a divider | 1.39:1 | none | decorative only |
+
+Rules that follow: only `ink` and `muted` text sits on light glass, and only white text on dark glass; `primary` text is never placed on glass. Text fields sit on paper (white), not on `canvas`. `line` is never the only edge of a control or the only thing marking a state.
 
 ### Type scale
 | Role | Classes |
@@ -41,6 +93,55 @@ The contrast figures assume content on a white surface; `white` is the text colo
 - Inside controls: 8px (`p-2`)
 - Between fields: 16px (`gap-4`)
 - Between sections: 32px (`gap-8`)
+
+### Finance theme on screen
+- Money: `tabular-nums`, right-aligned, two decimals with `$`.
+- In a table the final price is `ink` and `font-semibold`; the subtotal and the tax are `muted`.
+- An invoice number is `#`-prefixed, `muted` and `tabular-nums`.
+- A total sits under a 2px `ink` rule. The totals panel's final figure is `text-3xl font-bold`.
+- Table headers are `text-sm font-medium`, `muted`, on `canvas`; rows are divided by `line`; a row's hover is `primary-soft`.
+- Headings are in sentence case, on the type scale above.
+
+### Cards (paper)
+Anything the user reads figures off or types into sits on paper: customer cards, tables, forms, the totals panel, dialogs and toasts. Paper is a `white` surface with a 1px `line` border, `rounded-xl` and `shadow-card`.
+
+- Customer card: an initials avatar (`primary-soft` with `primary-hover` text and a `line` edge); the name, as the link to the customer's profile; the customer's state as a caption; a definition list of contact, phone and email, with `muted` labels and values that truncate with an ellipsis; and a footer row under a `line` divider with a quiet Edit and a quiet Delete.
+- Customer grid: 2 columns below `lg`, 3 at `lg`, 4 at `xl`, with 16px gaps (`gap-4`).
+- Invoice form: its sections share one paper card and are divided by `line`; the totals panel sits beside it on its own paper and stays in view (sticky); below `lg` the two stack.
+
+### Glass
+Glass is used in two places only:
+- the navigation bar, in dark glass (`glass-dark`, white text);
+- each page's header panel, in light glass (`glass`), with `rounded-2xl`, a `glass-edge` border, an inset top highlight (white at 70%) and `shadow-card`; only `ink` and `muted` text sits on it.
+
+Both blur what is behind them (`backdrop-blur-lg`). Behind them, at the top of the page, is a decorative molten backdrop of blurred `primary`, `primary-hover` and `primary-soft` shapes that fades into `canvas`; it is hidden from assistive technology (`aria-hidden`).
+
+Never glass: cards, tables, forms, dialogs, toasts and the invoice PDF, which has to print. When the browser doesn't support `backdrop-filter`, or the user asks for reduced transparency, glass uses its solid fallback (see Contrast).
+
+### Shared parts
+- Buttons:
+  - Primary: `primary` fill, white text, `primary-hover` on hover. One primary action per view.
+  - Secondary: white, a `line` edge, `ink` text.
+  - Danger: `danger` fill, white text; only in a confirming dialog.
+  - Quiet: no fill, `muted` text, `primary-soft` on hover; a quiet delete is `danger` text on `danger-soft` on hover.
+  - Small size for table rows and cards (`text-sm`). Disabled is half opacity. A target is at least 24×24px.
+- Fields: the label sits above, in the Label role. A text field or select has a `field-border` edge on white; its focus is a 2px `primary` outline. Read-only is on `canvas`. A money field is right-aligned and `tabular-nums`. State is never by color alone:
+  - Valid: a `primary` edge, a check icon and words.
+  - Invalid: a `danger` edge with `aria-invalid`, an icon, and a message tied to the field with `aria-describedby`.
+  - A switch is MUI's, `primary` when on.
+- Tables: as in "Finance theme on screen". An expandable row has a labelled toggle with `aria-expanded`. An icon-only action carries an accessible name. The current page in the pagination is a `primary` fill with white text. An invoice of a deleted customer carries a "Deleted customer" tag (`text-xs`, `muted`, a `line` edge, `rounded-full`).
+- Empty: an icon, a title, one sentence on what to do next, and one action.
+- Loading: a skeleton in `line` that keeps the shape of what will load; static under reduced motion; announced with `role="status"`.
+- Failed: what happened, what to do, and a "Try again" button.
+- Dialog: on paper, over a scrim (`ink` at 40%). The title names the item; the body states the consequence; Cancel is secondary and the danger button names the action.
+- Toast: on paper, with a left accent bar in `primary` (success) or `danger` (failure), an icon, and the finished action named.
+
+## Voice
+Plain and direct, in sentence case.
+- A button names the action as a verb and its object: "Create customer", "Delete customer".
+- A message says what happened and what to do next. It doesn't blame the user and uses no technical terms.
+- A toast names the finished action: "Customer created".
+- Each screen's copy is revised to this voice in its own Epic 4 phase (4.2 to 4.6); the "Screens" section below keeps the wording decided so far until then.
 
 ## Screens
 
@@ -107,11 +208,11 @@ Notes:
 - Account: while signed in, the navigation bar shows the signed-in name and a "Sign out" button
 
 ## Design system
-Lives in: Tailwind utility classes in the JSX, and `FRONTEND/src/index.css` for the few custom classes. Components come from MUI (`@mui/material`, `@mui/x-date-pickers`) and `flowbite-react`, with FontAwesome icons. The six color tokens live in the `@theme` block of `FRONTEND/src/index.css`. New screens use them, and Tailwind's default steps, preferring the roles above. Existing pages keep their current classes until Epic 4.
+Lives in: Tailwind utility classes in the JSX, and `FRONTEND/src/index.css` for the few custom classes. Components come from MUI (`@mui/material`, `@mui/x-date-pickers`) and `flowbite-react`, with FontAwesome icons. The six color tokens live in the `@theme` block of `FRONTEND/src/index.css`; the surface tokens join them there in Epic 4's phase 4.2 (#206), where they are first used. New screens use the tokens, and Tailwind's default steps, preferring the roles above. Existing pages keep their current classes until Epic 4 restyles them.
 
 Rules:
 - New screens and components take their components from MUI (ADR-011).
-- New screens and components take their colors from these tokens, plus `white` for text on `primary`, `primary-hover` and `danger` and for the surfaces content sits on.
+- New screens and components take their colors from these tokens (the six and the surface tokens), plus `white` for paper and for text on `primary`, `primary-hover`, `danger` and dark glass. A color outside them is raised with the owner first.
 
 ## Review questions
 Before approving an interface change, ask:
