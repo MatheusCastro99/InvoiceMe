@@ -33,18 +33,35 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), var(--shadow-card);
 }
 
+/* Dark glass: the navigation bar */
+@utility glass-nav {
+  @apply bg-glass-dark backdrop-blur-lg;
+}
+
 /* Glass falls back to a solid color where the browser can't blur or the user asks for reduced transparency */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-panel {
     background-color: white;
   }
+
+  .glass-nav {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass-panel {
-    background-color: white;
+  .glass-panel,
+  .glass-nav {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+
+  .glass-panel {
+    background-color: white;
+  }
+
+  .glass-nav {
+    background-color: var(--color-primary-hover);
   }
 }
 
@@ -75,39 +92,10 @@
   }
 }
 
-.background {
-  background-attachment: scroll;
-}
-
-.blockInfoStyle {
-  font-size: large;
-  color:#757575;
-}
-
 .rows .row {
   display: inline-block;
 }
 
-.divBar {
-  width:100%;
-  position:relative;
-}
-
-.linkNav {
-  display: inline-block;
-  text-align: center;
-  font-weight: bold;
-  color:white;
-  font-size: 22px;
-  border-radius: 50%;
-}
-
-.logo{
-  display: inline-flex;
-  width: 60px;
-  border-radius: 50%;
-  margin-left: 3%;
-}
 .companyCard {
   min-height: 500px;
 }
@@ -133,8 +121,8 @@
 }
 
 /* Inside the dark nav, the ring is white (MUI Pagination draws its own <nav>, so the app bar is matched by its class) */
-nav.bg-gray-800 .MuiButtonBase-root:focus-visible,
-nav.bg-gray-800 .MuiButtonBase-root.Mui-focusVisible {
+nav.glass-nav .MuiButtonBase-root:focus-visible,
+nav.glass-nav .MuiButtonBase-root.Mui-focusVisible {
   outline-color: white;
 }
 
