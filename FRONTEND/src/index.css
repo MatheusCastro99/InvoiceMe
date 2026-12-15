@@ -137,3 +137,31 @@ nav.bg-gray-800 .MuiButtonBase-root:focus-visible,
 nav.bg-gray-800 .MuiButtonBase-root.Mui-focusVisible {
   outline-color: white;
 }
+
+/*
+  Toasts (UI_Guidelines.md, "Shared parts"): paper with a 4px left accent bar and an icon in the same
+  color, `primary` on success and `danger` on failure. react-toastify draws the icon and the progress
+  bar from its color variables, so setting those recolors them too. This sheet comes after
+  react-toastify's own (App.jsx imports it first), so these win on equal specificity.
+*/
+:root {
+  --toastify-color-success: var(--color-primary);
+  --toastify-color-error: var(--color-danger);
+  --toastify-text-color-light: var(--color-ink);
+  --toastify-toast-bd-radius: 0.75rem;
+  --toastify-toast-shadow: var(--shadow-card);
+  --toastify-font-family: inherit;
+}
+
+.Toastify__toast {
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--toast-accent, var(--color-line));
+}
+
+.Toastify__toast--success {
+  --toast-accent: var(--toastify-color-success);
+}
+
+.Toastify__toast--error {
+  --toast-accent: var(--toastify-color-error);
+}
