@@ -167,6 +167,129 @@ const startVite = async ({ env, onOutput }) => {
   return { ...proc, stop: () => stopChild(proc) };
 };
 
+// ---- The made-up data (every name, number and address is fictional) ----
+
+const BUSINESS = {
+  businessName: "Sandbox Plumbing & Heating",
+  phoneNumber: "5550100000",
+  email: "office@sandbox.example",
+  streetAddress: "100 Example Way",
+  cityAddress: "Austin",
+  stateAddress: "TX",
+  zipAddress: "78701",
+  paymentMethods: ["Cash", "Check", "Zelle"],
+};
+
+const CUSTOMER_NAMES = [
+  "Maple Street Bakery",
+  "Harbor View Dental",
+  "Blue Heron Cafe",
+  "Northgate Auto Repair",
+  "Juniper Flower Shop",
+  "Cedar Ridge Yoga Studio",
+  "Lakeside Hardware",
+  "Orchard Lane Pharmacy",
+  "Summit Bike Works",
+  "Copper Kettle Diner",
+  "Willow Creek Vet Clinic",
+  "Granite Peak Fitness",
+  "Evergreen Print Shop",
+  "Riverbend Bookstore",
+  "Silver Oak Realty",
+  "Pioneer Laundry",
+  "Sunrise Child Care",
+  "Iron Gate Welding",
+  "Magnolia Tea House",
+  "Clearwater Pool Supply",
+  "Prairie Wind Farm Stand",
+  "Lantern Hill Inn",
+  "Redwood Tile & Stone",
+  "Birchwood Barber Shop",
+  "Foxglove Garden Center",
+];
+
+const STATES = ["TX", "CA", "FL", "NY", "WA", "OR", "CO", "IL"];
+const CITIES = ["Austin", "Fresno", "Tampa", "Albany", "Tacoma", "Salem", "Boulder", "Peoria"];
+const JOBS = [
+  ["Water heater service", 1, 18500],
+  ["Pipe repair", 2, 7500],
+  ["Boiler inspection", 1, 12000],
+  ["Drain cleaning", 1, 9500],
+  ["Faucet replacement", 3, 4200],
+  ["Parts and materials", 4, 1850],
+];
+
+// Every 7 days back from today: 20 invoices reach back 133 days, which touches at least 4 calendar months
+const INVOICE_COUNT = 20;
+const DELETED_CUSTOMER_INDEX = 2;
+
+const isoDaysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+
+/**
+ * Sends the made-up data to a running API with the dev token: a business profile, 25 customers (more than one
+ * page of cards), 20 invoices dated across at least 3 months, and then the deletion of one customer who has an
+ * invoice (the invoice stays, as it does in real use). Throws on any answer that is not a success, naming the step.
+ * @param {string} baseUrl the API's address, without a trailing slash
+ * @param {string} token the dev signer's access token
+ * @returns {Promise<{ customers: number, invoices: number }>}
+ */
+const seedSandbox = async (baseUrl, token) => {
+  const send = async (step, method, route, body) => {
+    const res = await fetch(`${baseUrl}/api/v2${route}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || payload.success === false) {
+      throw new Error(`Seeding failed at "${step}": ${res.status} ${payload.message || ""}`.trim());
+    }
+    return payload.data;
+  };
+
+  await send("business profile", "PUT", "/business", BUSINESS);
+
+  const customers = [];
+  for (const [index, companyName] of CUSTOMER_NAMES.entries()) {
+    const body = {
+      companyName,
+      phoneNumber: `555010${String(index + 1).padStart(4, "0")}`,
+      companyEmail: `billing${index + 1}@sandbox.example`,
+      contactName: `Contact ${index + 1}`,
+      streetAddress: `${100 + index} Example Street`,
+      cityAddress: CITIES[index % CITIES.length],
+      stateAddress: STATES[index % STATES.length],
+      zipAddress: String(10000 + index * 37),
+    };
+    customers.push(await send(`customer ${index + 1}`, "POST", "/customers", body));
+  }
+
+  // The first 10 customers get the invoices, some of them several
+  for (let index = 0; index < INVOICE_COUNT; index += 1) {
+    const customer = customers[index % 10];
+    const lineItems = [JOBS[index % JOBS.length], JOBS[(index + 3) % JOBS.length]]
+      .slice(0, 1 + (index % 2))
+      .map(([description, quantity, unitPriceCents]) => ({ description, quantity, unitPriceCents }));
+    await send(`invoice ${index + 1}`, "POST", "/invoices", {
+      customerId: customer._id,
+      companyName: customer.companyName,
+      phoneNumber: customer.phoneNumber,
+      companyEmail: customer.companyEmail,
+      streetAddress: customer.streetAddress,
+      cityAddress: customer.cityAddress,
+      stateAddress: customer.stateAddress,
+      zipAddress: customer.zipAddress,
+      dateOfService: isoDaysAgo(index * 7 + 2),
+      invoiceNumber: `SBX-${String(index + 1).padStart(4, "0")}`,
+      jobDescription: lineItems[0].description,
+      lineItems,
+    });
+  }
+
+  await send("deleting a customer", "DELETE", `/customers/${customers[DELETED_CUSTOMER_INDEX]._id}`);
+  return { customers: customers.length, invoices: INVOICE_COUNT };
+};
+
 // ---- The command ----
 
 const main = async () => {
@@ -237,6 +360,10 @@ const main = async () => {
     });
     watch(api);
 
+    console.log("Adding the made-up data...");
+    const seeded = await seedSandbox(`http://127.0.0.1:${API_PORT}`, signer.token);
+    console.log(`Added a business profile, ${seeded.customers} customers and ${seeded.invoices} invoices.`);
+
     console.log("Starting the frontend...");
     const vite = await startVite({
       env: { ...process.env, VITE_API_BASE_URL: `http://localhost:${API_PORT}`, VITE_DEV_AUTH_TOKEN: signer.token },
@@ -256,4 +383,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { apiEnv, isPortFree, startApi, API_PORT, VITE_PORT };
+module.exports = { apiEnv, isPortFree, startApi, seedSandbox, API_PORT, VITE_PORT };

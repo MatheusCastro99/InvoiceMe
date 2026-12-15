@@ -9,8 +9,13 @@ const fs = require("fs");
 const net = require("net");
 const os = require("os");
 const path = require("path");
+const app = require("../app");
+const CustomerModel = require("../models/customerModel");
+const InvoiceModel = require("../models/invoiceModel");
+const BusinessModel = require("../models/businessModel");
+const UserModel = require("../models/userModel");
 const { startDevSigner } = require("../scripts/devAuth");
-const { apiEnv, isPortFree, startApi } = require("../scripts/devSandbox");
+const { apiEnv, isPortFree, startApi, seedSandbox } = require("../scripts/devSandbox");
 
 // A free port: one that was just listened on and closed
 const freePort = () =>
@@ -150,4 +155,56 @@ describe("startApi: the database guarantee", () => {
       })
     ).rejects.toThrow(/exited/);
   }, 60000);
+});
+
+describe("seedSandbox", () => {
+  let server;
+  let baseUrl;
+
+  beforeAll(async () => {
+    await Promise.all([CustomerModel.init(), InvoiceModel.init(), UserModel.init(), BusinessModel.init()]);
+    server = app.listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterAll(() => closeServer(server));
+
+  const get = async (route) => {
+    const res = await fetch(`${baseUrl}/api/v2${route}`, { headers: { Authorization: `Bearer ${process.env.TEST_AUTH_TOKEN}` } });
+    return res.json();
+  };
+
+  it("gives the profile, the customers, invoices in 3 or more months, and an invoice whose customer is gone", async () => {
+    const seeded = await seedSandbox(baseUrl, process.env.TEST_AUTH_TOKEN);
+
+    const customers = await get("/customers?limit=100");
+    const invoices = await get("/invoices");
+    const business = await get("/business");
+
+    expect(seeded.customers).toBe(25);
+    expect(customers.pagination.total).toBe(24);
+    expect(customers.data.length).toBeGreaterThan(20);
+    expect(new Set(invoices.data.map((invoice) => invoice.dateOfService.slice(0, 7))).size).toBeGreaterThanOrEqual(3);
+    const customerIds = new Set(customers.data.map((customer) => customer._id));
+    expect(invoices.data.filter((invoice) => !customerIds.has(String(invoice.customerId))).length).toBeGreaterThanOrEqual(1);
+    expect(business.data.profile.businessName).toBeTruthy();
+  }, 60000);
+
+  it("goes through the API: the server sets ownerId and the totals", async () => {
+    await seedSandbox(baseUrl, process.env.TEST_AUTH_TOKEN);
+
+    const invoices = await get("/invoices");
+    const user = await UserModel.findOne({});
+
+    expect(invoices.data.length).toBeGreaterThan(0);
+    invoices.data.forEach((invoice) => {
+      expect(String(invoice.ownerId)).toBe(String(user._id));
+      expect(invoice.finalPriceCents).toBe(invoice.subtotalCents + invoice.taxCents);
+    });
+  }, 60000);
+
+  it("throws a message that names the step when the API refuses", async () => {
+    await expect(seedSandbox(baseUrl, "not-a-token")).rejects.toThrow(/Seeding failed at "business profile": 401/);
+  });
 });
