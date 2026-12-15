@@ -222,7 +222,7 @@ InvoiceMe/
 │   ├── routes/         # Route handlers
 │   ├── middlewares/    # Sign-in check, user record, validation and error handling
 │   ├── utils/          # Validators, error classes, tax table, money and response messages
-│   ├── scripts/        # Dev signer (dev:auth) and the v2 data migration
+│   ├── scripts/        # Dev signer (dev:auth), the sandbox launcher (dev:sandbox) and the v2 data migration
 │   ├── tests/          # Jest + Supertest suite; setup in tests/setup/
 │   ├── app.js          # Express app: middleware, routes, error handling
 │   ├── server.js       # Bootstrap: env, MongoDB connection, user, business, customer and invoice indexes, listen
@@ -383,7 +383,7 @@ VITE_ENTRA_API_SCOPE=api://<api-client-id>/<scope-name>
 
 ## Sign-in setup
 
-Every page needs a signed-in user, and the API checks the access token on every `/api/v2/` request. There are two ways to run it locally.
+Every page needs a signed-in user, and the API checks the access token on every `/api/v2/` request. There are three ways to run it locally.
 
 ### With a Microsoft Entra External ID tenant
 
@@ -396,9 +396,15 @@ Every page needs a signed-in user, and the API checks the access token on every 
    - `FRONTEND/.env.local`: `VITE_ENTRA_CLIENT_ID` (the SPA app's client ID), `VITE_ENTRA_AUTHORITY` and `VITE_ENTRA_API_SCOPE` (the full `api://<api-client-id>/<scope-name>`).
 6. Run the app. "Sign in" and "Create account" on `/signin` redirect to Microsoft's hosted page; "Create account" opens the sign-up form.
 
+### Fastest: the sandbox
+
+To see the app on made-up data, with no tenant, no `.env` files and no real database, run `npm run dev:sandbox` in `NODEAPI` (after `npm ci` in `NODEAPI` and in `FRONTEND`). It starts, in order, an in-memory MongoDB, the dev signer below, the API on port 3100, the made-up data (a business profile, 25 customers and 20 invoices over five months, two of them for a customer who was then deleted; all sent through the API) and the Vite dev server on port 5180. Open http://localhost:5180 and press "Sign in": it starts a dev session with no Microsoft page.
+
+The API's database is always the in-memory one: nothing in a local `NODEAPI/.env` can change it. It runs beside `npm run dev` (ports 3000 and 5173), and a taken port 3100 or 5180 stops it with a message that names the port. The data lives in memory and dies with the process: Ctrl+C stops everything, and so does any part failing.
+
 ### Without a tenant: the local dev signer
 
-For local work with no Entra tenant, the API's own sign-in check can run against a throwaway key:
+To run `npm run dev` against your own database with no Entra tenant, run the signer by hand: the API's own sign-in check then runs against a throwaway key.
 
 1. In `NODEAPI`, run `npm run dev:auth`. It serves a throwaway public key on `127.0.0.1:3999` and prints dev values for the four `ENTRA_*` variables and a dev token (valid 8 hours). Leave it running; the key and the token go when it stops.
 2. Paste the four `ENTRA_*` lines into `NODEAPI/.env` and start the API.
