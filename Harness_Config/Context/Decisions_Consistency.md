@@ -166,7 +166,7 @@ Status: Accepted, current
 InvoiceMe runs on Azure: the API as a container on Azure Container Apps, the frontend on Azure Static Web Apps, the data on MongoDB Atlas. People sign up and sign in with Microsoft Entra External ID (sign-in for the public, not the workforce Entra ID).
 
 Reason:
-- Epic 2 adds sign-in, and the host decides what Epic 4's containers are for, so both are decided once, before any auth code.
+- Epic 2 adds sign-in, and the host decides what Epic 5's containers are for, so both are decided once, before any auth code.
 - At this scale the Azure stack costs about $0, runs the API's Docker image as it is, and keeps hosting and sign-in under one subscription and one bill.
 - Entra External ID is free to 50,000 MAU (as large a free tier as any sign-in option weighed), with email sign-in included.
 
@@ -191,7 +191,7 @@ Rules:
 - The test suite stays offline: it signs its tokens with a local test key and makes no call to Entra.
 
 Consequences:
-- Epic 4 builds a production image for Azure Container Apps.
+- Epic 5 builds a production image for Azure Container Apps.
 - A scaled-to-zero API answers its first request after a cold start, unless a minimum replica is paid for.
 - Atlas M0 has no backups; Epic 6 revisits this.
 - Running the app locally with sign-in needs an Entra external tenant and app registrations, which the owner sets up and #172's README describes. The local dev signer (`npm run dev:auth`, #172) runs the app with sign-in and no tenant.

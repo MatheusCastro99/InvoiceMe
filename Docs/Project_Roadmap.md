@@ -37,7 +37,7 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
 
 - Sign-up, sign-in and sign-out with Microsoft Entra External ID.
 - The API checks every `/api/v2/` request for a signed-in user.
-- The new screens follow the palette and tokens of Epic 5, agreed in `UI_Guidelines.md` before they are built.
+- The new screens follow the palette and tokens of Epic 4, agreed in `UI_Guidelines.md` before they are built.
 - The owner's walk-through against a real Entra tenant, not yet run: sign up, sign in, open every page, let a session expire (the app returns to the sign-in page with its message), and sign out. The checks run without a tenant (dev signer, signed-out screens), so this is the one check of the real sign-in.
 
 ## Epic 3: Multiple users (data ownership) ([#181](https://github.com/MatheusCastro99/InvoiceMe/issues/181)) [CONCLUDED]
@@ -48,17 +48,26 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
 - From the bug backlog ([#153](https://github.com/MatheusCastro99/InvoiceMe/issues/153)): a customer id on invoices, so a renamed customer's older invoices stay on their profile (ADR-008 keeps the copy of the customer's fields).
 - A migration that gives existing data to a first user.
 
-## Epic 4: Dockerization and staging
+## Epic 4: UI Overhaul ([#204](https://github.com/MatheusCastro99/InvoiceMe/issues/204))
+
+- Redesign on all pages to hold clear green (tech) color palette. The palette and tokens settled early, before Epic 2's screens ([#170](https://github.com/MatheusCastro99/InvoiceMe/issues/170)), stay as they are.
+- Finance theme design and adoption
+- Card pattern, modern look, molten-glass effect.
+- The invoice PDF follows the same theme, without the glass effect, so it prints well.
+- Done in order:
+  - 4.0 [#201](https://github.com/MatheusCastro99/InvoiceMe/issues/201): one command that starts the app on throwaway data
+  - 4.1 [#205](https://github.com/MatheusCastro99/InvoiceMe/issues/205): settle the finance theme, cards and glass effect in `UI_Guidelines.md`
+  - 4.2 [#206](https://github.com/MatheusCastro99/InvoiceMe/issues/206): theme, navigation and shared cards
+  - 4.3 [#207](https://github.com/MatheusCastro99/InvoiceMe/issues/207): home and customer profile
+  - 4.4 [#208](https://github.com/MatheusCastro99/InvoiceMe/issues/208): create and edit customer
+  - 4.5 [#209](https://github.com/MatheusCastro99/InvoiceMe/issues/209): invoice form
+  - 4.6 [#210](https://github.com/MatheusCastro99/InvoiceMe/issues/210): invoice preview and the invoice PDF
+
+## Epic 5: Dockerization and staging
 
 - Containers for local development (API, frontend, MongoDB) with Docker Compose.
 - A production image for Azure Container Apps.
 - A deploy pipeline from CI to a live staging environment, so the go-live epic starts from a running deployment.
-
-## Epic 5: UI Overhaul
-
-- Redesign on all pages to hold clear green (tech) color palette.
-- Finance theme design and adoption
-- Can overlap with Epic 4. The palette and tokens were settled early, before Epic 2's screens ([#170](https://github.com/MatheusCastro99/InvoiceMe/issues/170)).
 
 ## Epic 6: Last pass before InvoiceMe goes live
 
