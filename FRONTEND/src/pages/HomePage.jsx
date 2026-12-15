@@ -89,7 +89,7 @@ const HomePage = () => {
         </div>
       </div>
       <Divider 
-        sx={{fontSize:20, fontWeight:"bold", color:"white", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
+        sx={{fontSize:20, fontWeight:"bold", color:"var(--color-ink)", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
         Company Cards
       </Divider>
       <div className="companyCard">
@@ -138,7 +138,7 @@ const HomePage = () => {
         <Collapsible 
           trigger={
             <Divider 
-                sx={{fontSize:20, fontWeight:"bold", color:"white", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
+                sx={{fontSize:20, fontWeight:"bold", color:"var(--color-ink)", "&::before, &::after": {borderColor: "gray", borderBottomWidth: 3,},}}>
                 All Invoices ⤵
             </Divider>
           }>

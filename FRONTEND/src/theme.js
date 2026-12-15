@@ -51,12 +51,14 @@ const theme = createTheme({
       },
       variants: [
         {
-          props: { variant: "contained", color: "primary", disabled: true },
-          style: { backgroundColor: "var(--color-primary)" },
+          // A disabled button keeps its own fill (at the root's half opacity): inside `&.Mui-disabled`,
+          // so it outranks MUI's own grey disabled background
+          props: { variant: "contained", color: "primary" },
+          style: { "&.Mui-disabled": { backgroundColor: "var(--color-primary)" } },
         },
         {
-          props: { variant: "contained", color: "error", disabled: true },
-          style: { backgroundColor: "var(--color-danger)" },
+          props: { variant: "contained", color: "error" },
+          style: { "&.Mui-disabled": { backgroundColor: "var(--color-danger)" } },
         },
         {
           // Secondary: white, a `line` edge, `ink` text

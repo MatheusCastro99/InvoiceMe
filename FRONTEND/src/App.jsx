@@ -22,7 +22,7 @@ import { faBuilding } from "@fortawesome/free-solid-svg-icons"
 
 // A navigation item on dark glass: white text, a white focus ring, and an underline on the current page
 const navItemClass = ({ isActive }) =>
-  `inline-flex items-center gap-2 rounded px-2 py-1.5 text-sm font-medium text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? "underline underline-offset-4" : ""}`;
+  `inline-flex items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-sm font-medium text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? "underline underline-offset-4" : ""}`;
 
 // The link to the business screen: the saved business name, cut at about 12rem (the full name is its
 // tooltip and accessible name), or "Add your business" with none. Below the sm width only the icon shows.
@@ -51,12 +51,12 @@ const App = () => {
       <div className="main relative isolate min-h-screen">
         <PageBackdrop />
         <nav className="glass-nav sticky top-0 z-40">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-2">
-            <div className="flex items-center gap-4">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link
                 to="/"
                 aria-label="InvoiceMe, home"
-                className="inline-flex items-center gap-3 rounded text-xl font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap rounded text-xl font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <img src={companyLogo} alt="" className="h-10 w-10 rounded-full" />
                 <span>InvoiceMe</span>
@@ -69,7 +69,7 @@ const App = () => {
               )}
             </div>
             {status === "signedIn" && (
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <BusinessNavLink />
                 <span className="hidden max-w-40 truncate text-sm font-medium text-white sm:inline" title={name}>{name}</span>
                 <Button variant="outlined" size="small" className="border-white! bg-transparent! text-white! hover:bg-white/10! whitespace-nowrap" onClick={signOut}>Sign out</Button>
