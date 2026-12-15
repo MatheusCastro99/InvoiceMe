@@ -89,7 +89,7 @@ const theme = createTheme({
             borderColor: "var(--color-primary)",
             borderWidth: 2,
           },
-          "&.Mui-error .MuiOutlinedInput-notchedOutline": { borderColor: "var(--color-danger)" },
+          "&.Mui-error .MuiOutlinedInput-notchedOutline": { borderColor: "var(--color-danger)", borderWidth: 2 },
         },
       },
     },

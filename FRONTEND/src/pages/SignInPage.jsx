@@ -5,8 +5,8 @@ import { LoadingState } from "../components/RequireAuth";
 import { useAuth } from "../utils/useAuth";
 import { takeSignInFailed } from "../utils/authSession";
 
-const primaryButton = "w-full bg-primary! hover:bg-primary-hover! text-white! normal-case! text-base! font-medium! py-2!";
-const secondaryButton = "w-full border-primary! text-primary! hover:bg-primary-soft! normal-case! text-base! font-medium! py-2!";
+// Sign in is the primary button and Create account the secondary one (the theme's kinds); both fill the card's width
+const buttonSize = "w-full py-2 text-base";
 
 /**
  * The page a signed-out visitor lands on. It hands the sign-in to Microsoft's hosted page by redirect;
@@ -50,7 +50,7 @@ const SignInPage = () => {
   };
 
   return (
-    <main className="mx-auto mt-8 w-full max-w-md rounded-lg border-t-4 border-t-primary bg-white p-8 shadow-md sm:mt-16">
+    <main className="paper mx-auto mt-8 w-full max-w-md p-8 sm:mt-16">
       <h1 className="text-2xl font-semibold text-ink">Sign in to InvoiceMe</h1>
       <p className="mt-2 text-base text-muted">Your customers and invoices, in one place.</p>
 
@@ -71,10 +71,10 @@ const SignInPage = () => {
         </p>
       ) : (
         <div className="mt-8 flex flex-col gap-4">
-          <Button variant="contained" disableElevation className={primaryButton} disabled={starting} onClick={() => start(signIn)}>
+          <Button variant="contained" className={buttonSize} disabled={starting} onClick={() => start(signIn)}>
             Sign in
           </Button>
-          <Button variant="outlined" className={secondaryButton} disabled={starting} onClick={() => start(signUp)}>
+          <Button variant="outlined" className={buttonSize} disabled={starting} onClick={() => start(signUp)}>
             Create account
           </Button>
         </div>
