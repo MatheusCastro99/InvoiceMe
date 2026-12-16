@@ -294,7 +294,8 @@ const InvoicePage = () => {
                                     }}
                                 />
                             </LocalizationProvider>
-                            <div>
+                            {/* The message line keeps two lines' height, so a wrapped warning or error moves nothing below on blur */}
+                            <div className="[&_.MuiFormHelperText-root]:min-h-10">
                                 <Field
                                     id="invoiceNum"
                                     label="Invoice number"
