@@ -1,6 +1,6 @@
 # Data Flow
 
-Last updated: 2026-12-08
+Last updated: 2026-12-16
 
 Every request to `/api/v2/` takes the same path: a page calls the API with axios, using a URL from `API_ENDPOINTS` (`FRONTEND/src/config/apiConfig.js`); `authMiddleware` first checks the `Authorization: Bearer` access token and answers 401 `Sign-in required` without it, and `userMiddleware` then finds or creates the signed-in user's local record (ADR-015: `req.user.id` is that record's id, `req.user.oid` the token's `oid`; the flows below show the path after these two steps; the frontend's global axios interceptor adds the token to every request to `API_ENDPOINTS.BASE`, and a 401 sends the user to `/signin?reason=expired`; the pages are behind `RequireAuth`, which sends a signed-out visitor to `/signin`); an Express router under `/api/v2/` runs the validation middleware, where the route has one, then a controller wrapped in `express-async-handler`; the controller reads or writes through a Mongoose model, for customers and invoices, and every query it makes is filtered by `ownerId: req.user.id`, so another user's record answers 404 like a missing one (the owner is never read from the request body); it answers with `{ success, data, message? }`. Any error a controller throws or passes on reaches `errorMiddleware`, which answers with `{ success: false, message, statusCode, errors? }`. It turns a Mongoose cast or validation error into 400 and a duplicate-key error into 409; any other unexpected error answers 500 with a generic message, and the real message is only logged.
 
@@ -8,9 +8,9 @@ Every request to `/api/v2/` takes the same path: a page calls the API with axios
 
 ```mermaid
 flowchart TD
-    A["CreatePage.jsx<br/>the user fills the form and clicks Save"] --> B{"checkValidity<br/>did name, phone, email and ZIP<br/>pass their on-blur checks?"}
-    B -- "no" --> B1["CreatePage.jsx<br/>shows a toast and a red border on each invalid field"]
-    B -- "yes" --> C["saveCustomer, axios.post<br/>API_ENDPOINTS.CUSTOMERS.CREATE"]
+    A["CustomerForm.jsx<br/>the user fills the form and clicks Create customer"] --> B{"validateCustomerValues<br/>utils/customers.js<br/>do the values pass the server's rules?"}
+    B -- "no" --> B1["CustomerForm.jsx<br/>shows each message beside its field;<br/>nothing is sent"]
+    B -- "yes" --> C["CreatePage.jsx, axios.post<br/>API_ENDPOINTS.CUSTOMERS.CREATE"]
     C --> D["customerRoute.js<br/>POST /api/v2/customers"]
     C -- "no answer" --> C1["CreatePage.jsx<br/>toast with the axios error message;<br/>the form keeps what was entered"]
     D --> E{"validateCustomerInput<br/>utils/validators.js"}
@@ -27,9 +27,9 @@ flowchart TD
 ```
 
 Notes:
-- The client and the server validate separately, with their own rules. The client requires email and ZIP, which the server accepts empty. The server rejects company names with characters such as `'` or accented letters, or longer than 100 characters, and states not given as two capital letters, all of which the client lets through: those saves end in a 400.
+- The client and the server validate separately, with the same rules (ADR-003): `validateCustomerValues` in `FRONTEND/src/utils/customers.js` mirrors the server's `validateCustomerData` field by field, so a save the form lets through is not refused for its format. The server's check stays the authority, and a duplicate phone is only known to it (409).
 - The page shows the `message` the API returns when there is one, and axios's `error.message` otherwise (no answer at all).
-- Editing a customer (`EditPage.jsx`, `PUT /api/v2/customers/:id`) takes the same path through `validateCustomerInput` and `updateCustomer`, which also returns 404 when the customer does not exist.
+- Editing a customer (`EditPage.jsx`, with the same `CustomerForm`, sends the form's eight fields by `PUT /api/v2/customers/:id`) takes the same path through `validateCustomerInput` and `updateCustomer`, which also returns 404 when the customer does not exist.
 
 ## Business profile: read, save and the first sign-in
 
