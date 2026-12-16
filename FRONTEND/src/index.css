@@ -96,20 +96,6 @@
   display: inline-block;
 }
 
-.companyCard {
-  min-height: 500px;
-}
-
-.companyTable {
-  min-height: 500px;
-  padding-top: 5%;
-}
-
-.seeTable {
-  display: inline-block;
-  justify-self: end;
-}
-
 /*
   Keyboard focus ring (UI_Guidelines.md): every MUI button, pagination item and switch gets one.
   A switch keeps focus on its input, so MUI's own focus-visible class is matched too.

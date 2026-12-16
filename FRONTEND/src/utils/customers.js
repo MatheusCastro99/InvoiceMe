@@ -1,7 +1,7 @@
 /**
  * Customer list helpers
  * The API answers the customer list one page at a time. fetchAllCustomers walks every page and returns one array,
- * for the pages that need the whole list (the home page and the invoice picker).
+ * for the pages that need the whole list (the home page and the invoice picker). initialsOf is the avatar's letters.
  */
 import axios from "axios";
 import API_ENDPOINTS from "../config/apiConfig";
@@ -30,3 +30,12 @@ export const fetchAllCustomers = async () => {
     } while (page <= pages);
     return [...byId.values()];
 };
+
+// The first letters of the first two words of a name: "Harbor View Dental" is "HV"
+export const initialsOf = (name) =>
+    String(name ?? "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0].toUpperCase())
+        .join("");

@@ -191,7 +191,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
         <EmptyState
           icon={faFileInvoice}
           title="No invoices yet"
-          action={<Button variant="contained" component={Link} to="/invoice">Generate invoice</Button>}
+          action={<Button variant="outlined" component={Link} to="/invoice">Generate invoice</Button>}
         >
           Generate an invoice for a job, and it will be listed here.
         </EmptyState>
