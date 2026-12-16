@@ -79,8 +79,9 @@ One file per route.
 - RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
 - PageBackdrop.jsx: the decorative molten backdrop at the top of every page (blurred `primary` shapes fading into `canvas`, `aria-hidden`), rendered once by `App.jsx`
 - PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
-- Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
-- CustomerForm.jsx: the customer form Create and Edit share: the sections, fields, state-by-state messages and validity (React state, from `validateCustomerValues`)
+- Customer.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
+- CustomerInfo.jsx: the invoice form's bill-to summary of the picked customer
+- CustomerForm.jsx: the customer form Create and Edit share: the sections, fields, state-by-state messages and validity (React state, from `validateCustomerValues`); its `Field` is also the invoice form's invoice number and amount field
 - ListState.jsx: `EmptyState`, `FailedState` ("Try again") and `FadeIn`, the shared states of a list (UI_Guidelines.md)
 - TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables; `TableInvoice` takes `invoices`, `status`, `onRetry`, `getInvoices`, `customers`, `customersStatus` and `showCustomer` (Home passes it; a profile does not)
 
