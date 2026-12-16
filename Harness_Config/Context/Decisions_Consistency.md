@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: 2026-12-07
+Last updated: 2026-12-16
 
 The standing rules every change to InvoiceMe must follow. A one-off choice is not a rule: it goes in its issue or pull request.
 
@@ -120,7 +120,7 @@ Rules:
 - Field validity and its styling are state, rendered through `className`.
 - Mounting the app on `#root` in `main.jsx` is the one exception.
 
-Status: Accepted, pending (the direct DOM changes in `CreatePage.jsx`, `EditPage.jsx`, `InvoicePage.jsx` and `components/TableInvoice.jsx` moved to React state)
+Status: Accepted, pending (the direct DOM changes in `CreatePage.jsx` and `EditPage.jsx` moved to React state)
 
 ### ADR-010
 Every API endpoint has tests.

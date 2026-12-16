@@ -23,7 +23,7 @@ This lens works from the source. Base findings on it and say what the owner shou
 
 **Design system.**
 - Use the existing styles and tokens. A hardcoded color or size in **new or changed** interface code is a finding.
-- Known existing debt; don't report it as a regression: the custom colors in `FRONTEND/src/index.css`, the sweetalert2 button colors in `Customer.jsx` and `TableInvoice.jsx`, and the colors in `pdfStyle.jsx`.
+- Known existing debt; don't report it as a regression: the custom colors in `FRONTEND/src/index.css` and the colors in `pdfStyle.jsx`.
 - A new color uses a token (`primary`, `primary-hover`, `primary-soft`, `ink`, `muted`, `danger`, or a surface token: `canvas`, `glass`, `glass-dark`, `glass-edge`, `line`, `field-border`, `danger-soft`) or `white` (paper, and text on `primary`, `primary-hover`, `danger` and dark glass), and a new size uses a Tailwind default class. Anything else is raised with the owner before it is added.
 - Paper (`white`, `line` border, `rounded-xl`, `shadow-card`) holds anything read or typed into. Glass is only the navigation bar and the page header panels; a finding if it is on a card, table, form, dialog, toast or the PDF, or if `primary` text sits on it.
 - Prefer reusing an existing layout pattern over a one-off.

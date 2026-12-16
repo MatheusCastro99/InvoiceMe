@@ -81,7 +81,31 @@ const theme = createTheme({
             "&:hover": { backgroundColor: "var(--color-primary-soft)" },
           },
         },
+        {
+          // Quiet delete: `danger` text, `danger-soft` on hover
+          props: { variant: "text", color: "error" },
+          style: {
+            color: "var(--color-danger)",
+            "&:hover": { backgroundColor: "var(--color-danger-soft)" },
+          },
+        },
       ],
+    },
+    MuiSwitch: {
+      styleOverrides: {
+        root: {
+          // The squash (UI_Guidelines.md, "Interaction patterns"): the thumb stretches while the switch is pressed and
+          // eases back. A checked switch also moves the thumb left by the growth, so it stretches inward
+          // and stays inside the track. Under reduced motion none of it applies.
+          "@media (prefers-reduced-motion: no-preference)": {
+            "& .MuiSwitch-thumb": { transition: "width 120ms ease-out" },
+            "& .MuiSwitch-switchBase:active .MuiSwitch-thumb": { width: 26 },
+            "& .MuiSwitch-switchBase.Mui-checked:active": { transform: "translateX(14px)" },
+            "&.MuiSwitch-sizeSmall .MuiSwitch-switchBase:active .MuiSwitch-thumb": { width: 21 },
+            "&.MuiSwitch-sizeSmall .MuiSwitch-switchBase.Mui-checked:active": { transform: "translateX(11px)" },
+          },
+        },
+      },
     },
     MuiOutlinedInput: {
       styleOverrides: {
