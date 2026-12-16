@@ -68,6 +68,7 @@ Where the browser can't blur or the user asks for reduced transparency, glass fa
 | `danger` on white | error text, invalid-field message | 6.57:1 | 4.5:1 | allowed |
 | `danger` on `canvas` | error text on the page background | 5.86:1 | 4.5:1 | allowed |
 | `danger` on `danger-soft` | a quiet delete action on hover | 6.05:1 | 4.5:1 | allowed |
+| `danger` on light glass | a quiet delete action on a header panel | 4.59:1 | 4.5:1 | allowed |
 | white on `primary` | primary button, current page | 5.48:1 | 4.5:1 | allowed |
 | white on `primary-hover` | primary button on hover; solid navigation bar | 7.68:1 | 4.5:1 | allowed |
 | white on `danger` | danger button | 6.57:1 | 4.5:1 | allowed |
@@ -78,7 +79,7 @@ Where the browser can't blur or the user asks for reduced transparency, glass fa
 | `danger` on white | an invalid field's edge, an error icon | 6.57:1 | 3:1 | allowed |
 | `line` on white | a border, a table rule, a divider | 1.39:1 | none | decorative only |
 
-Rules that follow: only `ink` and `muted` text sits on light glass, and only white text on dark glass; `primary` text is never placed on glass. Text fields sit on paper (white), not on `canvas`. `line` is never the only edge of a field or select or the only thing marking a state.
+Rules that follow: only `ink` and `muted` text, and a quiet delete's `danger` text, sit on light glass, and only white text on dark glass; `primary` text is never placed on glass. Text fields sit on paper (white), not on `canvas`. `line` is never the only edge of a field or select or the only thing marking a state.
 
 ### Type scale
 | Role | Classes |
@@ -112,7 +113,7 @@ Anything the user reads figures off or types into sits on paper: customer cards,
 ### Glass
 Glass is used in two places only:
 - the navigation bar, in dark glass (`glass-dark`, white text);
-- each page's header panel, in light glass (`glass`), with `rounded-2xl`, a `glass-edge` border, an inset top highlight (white at 70%) and `shadow-card`; only `ink` and `muted` text sits on it. Buttons may sit on it: their text is on their own fill, so the button rows of the Contrast table apply, and a `primary` fill's edge against light glass is 3.83:1 at its worst case.
+- each page's header panel, in light glass (`glass`), with `rounded-2xl`, a `glass-edge` border, an inset top highlight (white at 70%) and `shadow-card`; only `ink` and `muted` text, and a quiet delete's `danger` text, sit on it. Buttons may sit on it: their text is on their own fill, so the button rows of the Contrast table apply, and a `primary` fill's edge against light glass is 3.83:1 at its worst case.
 
 Both blur what is behind them (`backdrop-blur-lg`). Behind them, at the top of the page, is a decorative molten backdrop of blurred `primary`, `primary-hover` and `primary-soft` shapes that fades into `canvas`; it is hidden from assistive technology (`aria-hidden`).
 
@@ -216,7 +217,7 @@ Notes:
 - It is the sign-in card's layout; the API's own "Route not found" answer is separate and never shown here.
 
 ## Interaction patterns
-- Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted. Its look lives in `FRONTEND/src/index.css` (sweetalert2's own variables, set on its container): paper, an `ink` 40% scrim, a secondary Cancel and a `danger` confirm button, and a call passes no colors. A call sets `reverseButtons`, so Cancel comes first in the markup and the tab order
+- Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted. Its look lives in `FRONTEND/src/index.css` (sweetalert2's own variables, set on its container): paper, an `ink` 40% scrim, a secondary Cancel and a `danger` confirm button, and a call passes no colors. A call sets `reverseButtons`, so Cancel comes first in the markup and the tab order, and sets `focusCancel`, so focus starts on Cancel
 - Switch squash: while a MUI switch is pressed its thumb stretches, and eases back when it is released (set once in `FRONTEND/src/theme.js`, so every switch has it). It does nothing under `prefers-reduced-motion`
 - Skeleton fade-in: loaded content fades in over the skeleton that stood in its place (`FadeIn` in `FRONTEND/src/components/ListState.jsx`, with the empty and failed states). Skeletons pulse, and neither the pulse nor the fade runs under `prefers-reduced-motion`
 - Feedback: react-toastify toasts for success and failure

@@ -1,6 +1,6 @@
 # Architecture Design
 
-Last updated: 2026-12-08
+Last updated: 2026-12-16
 
 ## Structure
 
@@ -51,10 +51,10 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/utils/useAuth.js: one hook for the sign-in state (`status`, `name`, `signIn`, `signUp`, `signOut`), in the mode `AUTH_MODE` picks
 - src/utils/authInterceptors.js: two global axios interceptors: the bearer token on requests to `API_ENDPOINTS.BASE` only, and a 401 (or a session that cannot be renewed) sends the user to `/signin?reason=expired`
 - src/utils/phone.js: the phone check (the server's pattern, ADR-003) and the `(555) 123-4567` display format
-- src/utils/date.js: the date-of-service check (the server's rule, ADR-003), the `MM/DD/YYYY` display format and the month, all read from the `YYYY-MM-DD` string without parsing it into a `Date` (ADR-013)
+- src/utils/date.js: the date-of-service check (the server's rule, ADR-003), the `MM/DD/YYYY` display format, the month-and-year key (`YYYY-MM`) and its name ("December 2026"), all read from the `YYYY-MM-DD` string without parsing it into a `Date` (ADR-013)
 - src/utils/money.js: the dollars-to-cents parsers (the server's rules, ADR-003), the display-only line total and the `$1,234.56` display format; amounts are integer cents everywhere else (ADR-012)
 - src/utils/business.js: the business profile's client rules (the server's, ADR-003) and the payment-method list, in the order the screen and the PDF show them
-- src/utils/customers.js: `fetchAllCustomers`, which walks every page of `GET /api/v2/customers` (100 a page, the server's cap) and returns one array; the home page and the invoice picker use it
+- src/utils/customers.js: `fetchAllCustomers`, which walks every page of `GET /api/v2/customers` (100 a page, the server's cap) and returns one array; the home page and the invoice picker use it; and `initialsOf`, the avatar's letters on the customer card and the profile
 - src/pdfStyle.jsx: styles for the PDF invoice
 - eslint.config.js: ESLint flat config
 - .env.example: the `VITE_` variables to copy into `.env.local`: the API base URL and the `VITE_ENTRA_*` sign-in settings, with placeholders (ADR-007, ADR-014)
