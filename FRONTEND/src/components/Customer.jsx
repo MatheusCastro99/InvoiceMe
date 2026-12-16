@@ -24,6 +24,7 @@ const Customer = ({ customer, getCustomers }) => {
       cancelButtonText: "Cancel",
       confirmButtonText: "Delete customer",
       reverseButtons: true,
+      focusCancel: true,
     });
 
     if (result.isConfirmed) {
@@ -47,10 +48,11 @@ const Customer = ({ customer, getCustomers }) => {
           {initialsOf(customer.companyName)}
         </span>
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-ink" title={customer.companyName}>
+          <h2 className="text-base font-semibold text-ink">
             <Link
               to={`/profilePage/${customer._id}`}
-              className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              title={customer.companyName}
+              className="block line-clamp-2 break-words rounded py-0.5 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {customer.companyName}
             </Link>

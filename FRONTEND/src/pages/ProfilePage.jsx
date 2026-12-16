@@ -12,7 +12,7 @@ import API_ENDPOINTS from "../config/apiConfig";
 const ProfilePage = () => {
     const { id } = useParams();
 
-    // Each request keeps its own status. The customer's is also "notFound" for a 404, which the page words differently from a failure.
+    // Each request keeps its own status. The customer's is also "notFound" for a 404 or 400, which the page words differently from a failure.
     const [customerStatus, setCustomerStatus] = useState("loading");
     const [customer, setCustomer] = useState(null);
     const [invoicesStatus, setInvoicesStatus] = useState("loading");
@@ -26,8 +26,8 @@ const ProfilePage = () => {
             setInvoices(response.data.data || response.data);
             setInvoicesStatus("ready");
         } catch (error) {
-            // A 404 is the customer's: the page already says "Customer not found"
-            if (error.response?.status !== 404) toast.error(error.response?.data?.message ?? error.message);
+            // A 404 or 400 means the customer is missing or the id is malformed: the page already says "Customer not found"
+            if (![400, 404].includes(error.response?.status)) toast.error(error.response?.data?.message ?? error.message);
             setInvoicesStatus("error");
         }
     };
@@ -39,7 +39,7 @@ const ProfilePage = () => {
             setCustomer(response?.data?.data ?? response?.data ?? {});
             setCustomerStatus("ready");
         } catch (error) {
-            if (error.response?.status === 404) {
+            if ([400, 404].includes(error.response?.status)) {
                 setCustomerStatus("notFound");
             } else {
                 toast.error(error.response?.data?.message ?? error.message);

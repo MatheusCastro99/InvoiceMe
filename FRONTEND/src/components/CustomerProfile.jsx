@@ -57,6 +57,7 @@ const CustomerProfile = ({ customer }) => {
             cancelButtonText: "Cancel",
             confirmButtonText: "Delete customer",
             reverseButtons: true,
+            focusCancel: true,
         })
 
         if (result.isConfirmed) {

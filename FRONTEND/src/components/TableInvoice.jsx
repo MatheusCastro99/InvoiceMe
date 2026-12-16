@@ -102,6 +102,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
       cancelButtonText: "Cancel",
       confirmButtonText: "Delete invoice",
       reverseButtons: true,
+      focusCancel: true,
     });
 
     if (result.isConfirmed) {
@@ -261,7 +262,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
           Change the filters above to see more.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-4xl text-left text-base text-ink">
             <thead className="bg-canvas">
               <tr>
