@@ -80,7 +80,7 @@ One file per route.
 - PageBackdrop.jsx: the decorative molten backdrop at the top of every page (blurred `primary` shapes fading into `canvas`, `aria-hidden`), rendered once by `App.jsx`
 - PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
 - Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details
-- TableCustomer.jsx, TableInvoice.jsx, TableDescription.jsx: the customer, invoice and line-item tables
+- TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables
 
 ### NODEAPI/
 Express API (CommonJS) over MongoDB with Mongoose.
