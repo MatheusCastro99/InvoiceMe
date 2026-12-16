@@ -196,7 +196,7 @@ Answers:
 Notes (phase 4.3, #207):
 - Header panel: the initials avatar, the customer's name as the title, the city and state as a caption, "Edit customer" (secondary) and "Delete customer" (quiet delete; its dialog and toast are Home's, then it goes to Home). Under it, a paper card of details: contact, phone, email and the address.
 - Invoices: "Invoices", the same table as Home without its Customer column and "Only deleted customers" switch, with the same empty, loading and failed states.
-- Customer not found (a 404): "Customer not found", "This customer may have been deleted. Go back to your customers.", and "Go to customers". Any other failure: "Customer details didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
+- Customer not found (a 404, or a 400 for a malformed id): "Customer not found", "This customer may have been deleted. Go back to your customers.", and "Go to customers". Any other failure: "Customer details didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
 
 ### Business (`/business`)
 Purpose: the user's business profile: name, phone, email, address and the payment methods they accept; the invoice PDF prints it

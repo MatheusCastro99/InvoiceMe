@@ -52,7 +52,7 @@ const Customer = ({ customer, getCustomers }) => {
             <Link
               to={`/profilePage/${customer._id}`}
               title={customer.companyName}
-              className="block line-clamp-2 break-words rounded py-0.5 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="line-clamp-2 break-words rounded py-0.5 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {customer.companyName}
             </Link>
