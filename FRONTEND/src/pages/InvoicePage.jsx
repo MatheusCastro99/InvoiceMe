@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
-import {Select} from "flowbite-react"
-import { Button, Switch, FormControlLabel, TextField } from "@mui/material";
+import { Autocomplete, Button, Switch, FormControlLabel, TextField } from "@mui/material";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -113,15 +112,16 @@ const InvoicePage = () => {
         return () => { stale = true; };
     }, [subtotalCents, correspondingTax]);
 
-    const requestInfo = (e) => {
-        if(e.target.value == "Select Company") {
+    // A pick asks for the company's record and rate; clearing the field drops them, and a reply still in flight with it
+    const requestInfo = (customer) => {
+        if (!customer) {
           pickCounter.current++;
           setPickedId("");
           setTempCustomer([]);
           setCorrespondingTax();
           return;
         }
-        selectCustomer(e.target.value);
+        selectCustomer(customer._id);
     }
 
     const getInvoices = async() => {
@@ -278,14 +278,17 @@ const InvoicePage = () => {
                 <div className="paper divide-y divide-line p-4 sm:p-8 lg:col-span-2">
                     <section aria-labelledby="customer-section" className="pb-8">
                         <h2 id="customer-section" className="mb-4 text-lg font-semibold text-ink">Customer</h2>
-                        <Select value={pickedId || "Select Company"} onChange = {(e)=>(requestInfo(e))} id="customers" required>
-                            <option>Select Company</option>
-                            {customers?.map((customers, index) => {
-                                return(
-                                    <option value={customers._id} key={index}> {customers.companyName} </option>
-                                )
-                            })}
-                        </Select>
+                        <Autocomplete
+                            id="customers"
+                            options={customers}
+                            value={customers.find((customer) => customer._id === pickedId) ?? null}
+                            onChange={(_, customer) => requestInfo(customer)}
+                            getOptionLabel={(customer) => customer.companyName ?? ""}
+                            isOptionEqualToValue={(option, value) => option._id === value._id}
+                            noOptionsText="No customer matches"
+                            getOptionKey={(customer) => customer._id}
+                            renderInput={(params) => <TextField {...params} label="Company" />}
+                        />
                         <CustomerInfo customer={tempCustomer} />
                         {tempCustomer._id && (
                             <div className="mt-2">
