@@ -35,7 +35,7 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 
 ### Validation (ADR-003)
 - A changed validation rule is changed in `NODEAPI/utils/validators.js`, and the route applies it through `NODEAPI/middlewares/validationMiddleware.js` or the controller's own checks.
-- A client check added or changed in `CreatePage.jsx`, `EditPage.jsx`, `InvoicePage.jsx`, `components/TableDescription.jsx` or `src/utils/` (`phone.js`, `date.js`, `money.js`, `business.js`) accepts and rejects the same input as `validators.js`.
+- A client check added or changed in `components/CustomerForm.jsx`, `InvoicePage.jsx`, `components/TableDescription.jsx` or `src/utils/` (`phone.js`, `date.js`, `money.js`, `business.js`, `customers.js`) accepts and rejects the same input as `validators.js`.
 
 ### Tax and totals (ADR-004)
 - The frontend computes no tax rate or final price; it reads them from `/api/v2/tax/rate` and `/api/v2/tax/calculate`. Displayed line totals and a subtotal derived from the line items are allowed; the tax and the final price shown come from the server's answer. A $0 subtotal shown as a $0 tax and total without a call is the #153 fix, not a violation.
@@ -108,7 +108,7 @@ Sections 5 and 6 apply when this skill is used inline. The red-team agent uses i
 | **Critical** | Wrong or lost data, a crash, exposed secrets, or a broken standing rule | A connection string committed (ADR-007); a customer update that rewrites saved invoices (ADR-008); a query that returns or changes another user's records (ADR-015); a final price computed in the frontend instead of by the server (ADR-004) | Fix before merge |
 | **Major** | A real reliability or maintainability risk | An API URL written in a page (ADR-002); a new client check that disagrees with `validators.js` (ADR-003); a controller that answers an error itself (ADR-001) | Fix before the next issue |
 | **Minor** | Friction, clarity, naming | A handler named outside the pattern (ADR-006); a leftover `console.log` | Mention; fix if cheap |
-| **Accepted trade-off** | Intentional, per the documents | The existing code that a pending rule (ADR-003, ADR-005, ADR-008, ADR-009, ADR-011, ADR-014, ADR-015) has not brought in line yet; the project runs locally only | Don't raise it again |
+| **Accepted trade-off** | Intentional, per the documents | The existing code that a pending rule (ADR-003, ADR-005, ADR-008, ADR-011, ADR-014, ADR-015) has not brought in line yet; the project runs locally only | Don't raise it again |
 
 ## 6. Output
 

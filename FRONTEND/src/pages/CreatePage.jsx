@@ -2,277 +2,40 @@ import axios from "axios";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Chip } from '@mui/material';
-import { Divider } from "@mui/material";
-import CollapsibleImport from 'react-collapsible';
-const Collapsible = CollapsibleImport && (CollapsibleImport.default || CollapsibleImport);
+import CustomerForm from "../components/CustomerForm";
 import API_ENDPOINTS from "../config/apiConfig";
-import { PHONE_EXAMPLES, isValidPhoneNumber, formatPhoneNumber } from "../utils/phone";
+import { EMPTY_CUSTOMER_VALUES } from "../utils/customers";
 
+/**
+ * `/create`: a new customer. The header is the page's glass panel; the form and its checks are CustomerForm's.
+ * A saved customer sends the user to Home; a refusal (a duplicate phone, say) shows the server's message
+ * as a toast and keeps the values.
+ */
 const CreatePage = () => {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
 
-    const [companyName, setCompanyName] = useState("");
-    const [phoneNumber, setPhoneNumber] = useState("");
-    const [contactName, setContactName] = useState("");
-    const [companyEmail, setCompanyEmail] = useState("");
-    const [streetAddress, setStreetAddress] = useState("");
-    const [cityAddress, setCityAddress] = useState("");
-    const [stateAddress, setStateAddress] = useState("");
-    const [zipAddress, setZipAddress] = useState("");
-    const [image, setImage] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
-    const navigate = useNavigate();
-    const [nameValidity, setNameValidity] = useState(false);
-    const [phoneValidity, setPhoneValidity] = useState(false);
-    const [emailValidity, setEmailValidity] = useState(false);
-    const [zipCodeValidity, setZipCodeValidity] = useState(false);
-
-    const saveCustomer = async() => { //ADD VALIDATION TO CHECK FORMAT OF FIELDS ON SAVE BUTTON CLICKED
-        const imageUrl = image === ""
-            ? "https://www.iprcenter.gov/image-repository/blank-profile-picture.png/@@images/image.png"
-            : image;
-
-        try {
-            setIsLoading(true);
-            const response = await axios.post(API_ENDPOINTS.CUSTOMERS.CREATE, 
-            {
-                companyName: companyName, phoneNumber: phoneNumber, contactName: contactName, companyEmail: companyEmail, image: imageUrl,
-                streetAddress:streetAddress, cityAddress: cityAddress, stateAddress: stateAddress, zipAddress: zipAddress
-            });
-            toast.success(`Save ${response.data.companyName} Successfully`);
-            setIsLoading(false);
-            navigate("/");
-        } catch (error) {
-            toast.error(error.response?.data?.message ?? error.message);
-            setIsLoading(false);
-        }
+  const createCustomer = async (values) => {
+    setBusy(true);
+    try {
+      await axios.post(API_ENDPOINTS.CUSTOMERS.CREATE, values);
+      toast.success("Customer created");
+      navigate("/");
+    } catch (error) {
+      toast.error(error.response?.data?.message ?? error.message);
+      setBusy(false);
     }
+  };
 
-    const validateName = (tempName) => {
-        const prohibitedChars = /[<>:"/\\|?+*\p{Cc}]/u
-        var nameTemp = document.getElementById(`nameField`)
-
-        if (tempName=="") {
-            toast.error(
-                <div>
-                    <p>Company Name is a required field, please do not leave it unfilled</p>
-                </div>
-            )
-
-            nameTemp.classList.remove('border-primary')
-            nameTemp.classList.add('border-red-500')
-            setNameValidity(false)
-        }
-
-        else if (tempName.match(prohibitedChars)) {
-            toast.error(
-                <div>
-                    <p>Please do not include the following characters in Company Name</p>
-                    <p>"  /  |  \  ?  *  :  &lt;  &gt;  +</p>
-                </div>
-            )
-
-            nameTemp.classList.remove('border-primary')
-            nameTemp.classList.add('border-red-500')
-            setNameValidity(false)}
-
-        else {
-            nameTemp.classList.remove('border-2', 'border-red-500')
-            nameTemp.classList.add('border-primary')
-            setNameValidity(true)
-        }
-    }
-
-    const validateNumber = (tempNumber) => {
-        var phoneTemp = document.getElementById(`phoneField`)
-
-        if (tempNumber=="") {
-            toast.error(
-                <div>
-                    <p>Phone Number is a required field, please do not leave it unfilled</p>
-                </div>
-            )
-
-            phoneTemp.classList.remove('border-primary')
-            phoneTemp.classList.add('border-red-500')
-            setPhoneValidity(false)
-        }
-
-        else if (!isValidPhoneNumber(tempNumber)) {
-            toast.error(
-                <div>
-                    <p>Enter a 10-digit phone number, for example:</p>
-                    {PHONE_EXAMPLES.map((example) => (
-                        <p key={example}>{example}</p>
-                    ))}
-                </div>
-            )
-
-            phoneTemp.classList.remove('border-primary')
-            phoneTemp.classList.add('border-red-500')
-            setPhoneValidity(false)
-        }
-
-        else {
-            phoneTemp.classList.remove('border-2', 'border-red-500')
-            phoneTemp.classList.add('border-primary')
-
-            setPhoneNumber(formatPhoneNumber(tempNumber.replace(/\D/g, '')))
-            setPhoneValidity(true)
-        }
-    }
-
-    const validateEmail = (tempEmail) => {
-        const valEmail = '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$'
-        var emailTemp = document.getElementById(`emailField`)
-
-        if (tempEmail=="") {
-            toast.error(
-                <div>
-                    <p>Email is a required field, please do not leave it unfilled</p>
-                </div>
-            )
-
-            emailTemp.classList.remove('border-primary')
-            emailTemp.classList.add('border-red-500')
-            setEmailValidity(false)
-        }
-
-        else if(!tempEmail.match(valEmail)) {
-            toast.error(
-                <div>
-                    <p>Please input email in the following format:</p> <br/>
-                    <p>emailAddress@domain.type</p>
-                </div>
-            )
-
-            emailTemp.classList.remove('border-primary')
-            emailTemp.classList.add('border-red-500')
-            setEmailValidity(false)
-        }
-        else {
-            emailTemp.classList.remove('border-2', 'border-red-500')
-            emailTemp.classList.add('border-primary')
-            setEmailValidity(true)
-        }
-    }
-
-    const validateZipCode = (tempZipCode) => {
-        const valZipCode = '^\\d{5}(-\\d{4})?$'
-        var zipCodeTemp = document.getElementById(`zipCodeField`)
-
-        if (tempZipCode=="") {
-            toast.error(
-                <div>
-                    <p>Zip Code is a required field, please do not leave it unfilled</p>
-                </div>
-            )
-
-            zipCodeTemp.classList.remove('border-primary')
-            zipCodeTemp.classList.add('border-red-500')
-            setZipCodeValidity(false)
-        }
-
-        else if(!tempZipCode.match(valZipCode)) {
-            toast.error(
-                <div>
-                    <p>Please input Zip Code in the following format:</p> <br/>
-                    <p>XXXXX</p>
-                    <p>XXXXX-XXXX</p>
-                </div>
-            )
-
-            zipCodeTemp.classList.remove('border-primary')
-            zipCodeTemp.classList.add('border-red-500')
-            setZipCodeValidity(false)
-        }
-        else {
-            zipCodeTemp.classList.remove('border-2', 'border-red-500')
-            zipCodeTemp.classList.add('border-primary')
-            setZipCodeValidity(true)
-        }
-    }
-
-    const checkValidity = (e) => {
-        e.preventDefault();
-        if(!phoneValidity || !emailValidity || !zipCodeValidity || !nameValidity) {
-            toast.error('Check company name, phone number, email, and zip code for correct format');
-            var phoneTemp = document.getElementById(`phoneField`)
-            var emailTemp = document.getElementById(`emailField`)
-            var zipCodeTemp = document.getElementById(`zipCodeField`)
-            var nameTemp = document.getElementById(`nameField`)
-
-            nameValidity?true:nameTemp.classList.add('border-2', 'border-red-500')
-            phoneValidity?true:phoneTemp.classList.add('border-2', 'border-red-500')
-            emailValidity?true:emailTemp.classList.add('border-2', 'border-red-500')
-            zipCodeValidity?true:zipCodeTemp.classList.add('border-2', 'border-red-500')
-
-            return;
-        }
-        
-        else saveCustomer();
-    }
-
-    return (
-        <div className="max-w-lg bg-white shadow-lg mx-auto p-7 rounded-sm mt-6">
-            <h2 className="font-semibold text-2xl mb-4 block text-center">
-                Create a Customer
-            </h2>
-            <div className="mb-3"><Divider variant="middle"/></div>
-            <form onSubmit={checkValidity}>
-                <div className="space-y-2">
-                    <div>
-                        <Collapsible trigger={<Chip label="Contact Info ⤵" size="small" />} open={true}>
-                            <div className="block mt-1">
-                                <label className="text-gray-600 mb-2 block font-semibold">Company Name</label>
-                                <input id="nameField" type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} onBlur={(e) => validateName(e.target.value)} className="w-3/4 flex ml-7 border p-3 align-center text-gray-600 rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Company Name" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">Phone Number</label>
-                                <input id="phoneField" type="text" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} onBlur={(e) => validateNumber(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600 rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Phone Number" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">Email</label>
-                                <input id="emailField" type="text" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} onBlur={(e) => validateEmail(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600 rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Email" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">Contact Name</label>
-                                <input id="contactField" type="text" value={contactName} onChange={(e) => setContactName(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600  rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Contact Name" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">Image URL</label>
-                                <input type="text" value={image} onChange={(e) => setImage(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600 rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Image URL" />
-                            </div>
-                        </Collapsible>
-                    </div>
-                    <div>
-                        <Collapsible trigger={<Chip label="Address ⤵" size="small" />}>
-                            <div className="mt-1">
-                                <label className="text-gray-600 mb-2 block font-semibold">Street</label>
-                                <input type="text" value={streetAddress} onChange={(e) => setStreetAddress(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600  rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Street Address" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">City</label>
-                                <input type="text" value={cityAddress} onChange={(e) => setCityAddress(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600  rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="City" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">State (Abbrev)</label>
-                                <input type="text" value={stateAddress} onChange={(e) => setStateAddress(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600  rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="State" />
-                            </div>
-                            <div>
-                                <label className="text-gray-600 mb-2 block font-semibold">Zip Code</label>
-                                <input id="zipCodeField" type="text" value={zipAddress} onChange={(e) => setZipAddress(e.target.value)} onBlur={(e) => validateZipCode(e.target.value)} className="w-3/4 flex ml-7 border p-3 text-gray-600  rounded-sm focus:outline-hidden focus:shadow-outline focus:border-blue-200 placeholder-gray-400" placeholder="Zip Code" />
-                            </div>
-                        </Collapsible>
-                    </div>
-                    <div className="flex justify-center">
-                        { !isLoading &&  (<button className="block w-1/2 mt-6 bg-blue-700 text-white rounded-xs py-2 font-bold transition ease-in-out duration-300 hover:scale-110 hover:bg-blue-600 hover:cursor-pointer">Save</button>)}
-                        
-                    </div>
-                </div>
-            </form>
-        </div>
-    );
-}
+  return (
+    <main className="mx-auto mt-6 w-full max-w-2xl sm:mt-8">
+      <header className="glass-panel p-6">
+        <h1 className="text-2xl font-semibold text-ink">New customer</h1>
+        <p className="mt-2 text-base text-muted">Add a customer's details. Only the company name and phone are required.</p>
+      </header>
+      <CustomerForm initialValues={EMPTY_CUSTOMER_VALUES} submitLabel="Create customer" busy={busy} onSubmit={createCustomer} />
+    </main>
+  );
+};
 
 export default CreatePage;

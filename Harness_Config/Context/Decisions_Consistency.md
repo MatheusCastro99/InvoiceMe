@@ -45,7 +45,7 @@ Reason:
 Rules:
 - A change to a validation rule is made on the server first; the client's checks follow it and never accept what the server rejects, or reject what it accepts.
 
-Status: Accepted, pending (the client checks in `CreatePage.jsx`, `EditPage.jsx` and `InvoicePage.jsx` aligned with `utils/validators.js`)
+Status: Accepted, pending (the client checks in `InvoicePage.jsx` aligned with `utils/validators.js`)
 
 ### ADR-004
 The server is the source of the tax rate and the invoice's final price. The rate table, `STATE_TAX_RATES` in `NODEAPI/utils/constants.js`, is the only source of tax rates.
@@ -120,7 +120,7 @@ Rules:
 - Field validity and its styling are state, rendered through `className`.
 - Mounting the app on `#root` in `main.jsx` is the one exception.
 
-Status: Accepted, pending (the direct DOM changes in `CreatePage.jsx` and `EditPage.jsx` moved to React state)
+Status: Accepted, current
 
 ### ADR-010
 Every API endpoint has tests.

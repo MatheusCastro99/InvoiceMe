@@ -24,7 +24,7 @@ The structure and the key files are in [Architecture Design](../Harness_Config/C
 
 ### Customers
 - List the customers
-- Add a customer: the form requires company name, phone, email and ZIP; the API requires only company name and phone. A phone number belongs to one of the user's customers only.
+- Add a customer: only the company name and phone are required, in the form and in the API; the form's checks are the API's. A phone number belongs to one of the user's customers only.
 - Edit and delete a customer
 - Open a customer's profile, with their invoices
 

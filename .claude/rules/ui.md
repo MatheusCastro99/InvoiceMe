@@ -9,7 +9,7 @@ The full guidelines, screen by screen, are in `Harness_Config/Context/UI_Guideli
 
 - **Identity:** intuitive (a small-business owner finishes a task without instructions) and finance-like: the look and palette of a financial tool.
 - **Components:** new screens and components take their components from MUI; no new `flowbite-react` imports (ADR-011, pending).
-- **State:** components change what the page shows through React state, never by reading or changing the DOM (`document.getElementById`, `querySelector`, `classList`). Field validity and its styling are state, rendered through `className`. Mounting on `#root` in `main.jsx` is the one exception (ADR-009, pending).
+- **State:** components change what the page shows through React state, never by reading or changing the DOM (`document.getElementById`, `querySelector`, `classList`). Field validity and its styling are state, rendered through `className`. Mounting on `#root` in `main.jsx` is the one exception (ADR-009).
 - **API calls:** every URL comes from `API_ENDPOINTS` in `src/config/apiConfig.js`; pages and components never write an API URL as a string (ADR-002).
 - **API calls, token:** API calls use the global `axios`, so the auth interceptors add the token; never `fetch` or `axios.create()` (ADR-014).
 - **Money:** the tax rate, the tax and the final price come from `/api/v2/tax/rate` and `/api/v2/tax/calculate`; only the displayed line totals and subtotal are derived here (ADR-004).

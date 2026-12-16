@@ -126,7 +126,7 @@ Never glass: cards, tables, forms, dialogs, toasts and the invoice PDF, which ha
   - Danger: `danger` fill, white text; only in a confirming dialog.
   - Quiet: no fill, `muted` text, `primary-soft` on hover; a quiet delete is `danger` text on `danger-soft` on hover.
   - Small size for table rows and cards (`text-sm`). Disabled is half opacity. A target is at least 24×24px.
-- Fields: the label sits above, in the Label role. A text field or select has a `field-border` edge on white; its focus is a 2px `primary` outline. A read-only field has a `canvas` fill, still sits on paper with its `field-border` edge against white, and its label or a lock icon says it can't be edited. A money field is right-aligned and `tabular-nums`. State is never by color alone:
+- Fields: the label sits above, in the Label role, or in an outlined field's notch (MUI's `TextField`, as on `/business` and the customer forms). A text field or select has a `field-border` edge on white; its focus is a 2px `primary` outline. A read-only field has a `canvas` fill, still sits on paper with its `field-border` edge against white, and its label or a lock icon says it can't be edited. A money field is right-aligned and `tabular-nums`. State is never by color alone:
   - Valid: a `primary` edge, a check icon and words.
   - Invalid: a `danger` edge with `aria-invalid`, an icon, and a message tied to the field with `aria-describedby`.
   - A switch is MUI's, `primary` when on.
@@ -175,8 +175,19 @@ Notes (phase 4.3, #207):
 ### Create customer (`/create`)
 Purpose: add a customer: company, contact, phone, email and address
 
+Notes (phase 4.4, #208):
+- Header panel: "New customer" and "Add a customer's details. Only the company name and phone are required."; the form is one paper card with two always-open sections, "Contact" (Company name, Phone, Email, Contact name) and "Address" (Street, City, State, ZIP code), and one primary button, "Create customer", disabled while the save runs. There is no image field: a new customer stores no picture.
+- Fields are MUI outlined text fields with the label in the notch; required ones say "(required)" in the label. The checks are the server's (`validateCustomerData`): company name and phone are required; email, state and ZIP are optional but checked when filled. State is capitalised as it is typed. A valid phone is shown as "(555) 123-4567" once the field is left.
+- A field shows its state once it was left, or once a save was tried. Invalid: a `danger` edge, `aria-invalid`, an icon and a message tied to the field: "Enter the company name", "Use letters, numbers and & . , ( ) -, up to 100 characters", "Enter a 10-digit phone number", "Enter a 10-digit phone number, like 555-123-4567", "Enter an email like name@example.com, up to 150 characters", "2 letters, like TX", "5 digits, like 78702 or 78702-1234". Valid (only on a checked field that holds a value): a `primary` edge, a check icon and "Looks good". An empty optional field stays plain; State and ZIP show their format as a quiet hint until the field shows its state.
+- A save with errors posts nothing. The toast is "Customer created", then Home. A duplicate phone shows the server's message as a toast ("A customer with this phone number already exists") and the form keeps its values.
+
 ### Edit customer (`/edit/:id`)
 Purpose: change a customer's details
+
+Notes (phase 4.4, #208):
+- The same form as Create (fields, checks, states and messages), prefilled; the primary button is "Save changes". Prefilled fields stay plain until they are left or a save is tried. Header panel: "Edit <company name>" and "Change this customer's details. Invoices you already made keep the details they were made with."
+- A save sends the eight form fields and no `image`, so a stored picture is left as it is; the toast is "Customer updated", then Home.
+- Loading: a skeleton of the header and the form, announced as "Loading customer details". A 404 or 400 (a missing or malformed id): "Customer not found", "This customer may have been deleted. Go back to your customers.", and "Go to customers". Any other failure: "Customer details didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
 
 ### Invoice (`/invoice`)
 Purpose: build an invoice: pick the customer, the date of service and the line items; the tax follows the customer's state
