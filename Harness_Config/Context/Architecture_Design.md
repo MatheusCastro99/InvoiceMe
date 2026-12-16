@@ -65,12 +65,12 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 
 ### FRONTEND/src/pages/
 One file per route.
-- HomePage.jsx: `/`, the customer cards (20 to a page, with a page control) and the invoice table
+- HomePage.jsx: `/`, the header panel, the customer cards (20 to a page, with a page control) and the invoice table; the customers and the invoices each keep a `loading`, `ready` or `error` status
 - CreatePage.jsx: `/create`, a new customer
 - EditPage.jsx: `/edit/:id`, an existing customer
 - InvoicePage.jsx: `/invoice`, the invoice form: customer, line items, tax
 - PdfPage.jsx: `/pdfPage`, the invoice preview, where it is saved and downloaded as a PDF
-- ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices
+- ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices; the customer (`loading`, `ready`, `notFound` or `error`) and the invoices each keep a status
 - BusinessPage.jsx: `/business`, the business profile form; with a first sign-in it carries the welcome notice and "Skip for now"
 - NotFoundPage.jsx: any path with no route (`*`), outside the guard: "Page not found" and a "Go to home" button
 - SignInPage.jsx: `/signin`, outside the guard: "Sign in" and "Create account" hand off to Microsoft's hosted page by redirect, and it shows the expired-session, failed-sign-in and not-set-up messages
@@ -79,8 +79,9 @@ One file per route.
 - RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
 - PageBackdrop.jsx: the decorative molten backdrop at the top of every page (blurred `primary` shapes fading into `canvas`, `aria-hidden`), rendered once by `App.jsx`
 - PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
-- Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details
-- TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables
+- Customer.jsx, CustomerInfo.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
+- ListState.jsx: `EmptyState`, `FailedState` ("Try again") and `FadeIn`, the shared states of a list (UI_Guidelines.md)
+- TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables; `TableInvoice` takes `invoices`, `status`, `onRetry`, `getInvoices`, `customers`, `customersStatus` and `showCustomer` (Home passes it; a profile does not)
 
 ### NODEAPI/
 Express API (CommonJS) over MongoDB with Mongoose.

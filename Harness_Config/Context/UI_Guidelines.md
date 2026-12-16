@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ## Purpose
 The interface and experience guardrails for InvoiceMe. They keep every screen in line with the [Project Vision](../../Docs/Project_Vision.md): a customer and invoice tracking web application for small businesses.
@@ -162,6 +162,15 @@ Purpose: the list of customers, and the starting point for every other task
 Answers:
 - Who are my customers?
 
+Notes (phase 4.3, #207):
+- Header panel: "Customers" and, once they are loaded, "<n> customers. Pick one to see their details and invoices."; the actions are "Create customer" (secondary), "Generate invoice" (primary) and a quiet "See all invoices", a plain in-page anchor to the invoices section.
+- Customer cards: the initials avatar only, never the stored picture; 20 to a page with MUI pagination under the grid. A card's accessible name is the company name (the link to its profile); "Edit" and "Delete" carry the company name in their accessible names.
+- Customers, empty: "No customers yet", "Add your first customer to start writing invoices for them.", and "Create customer". Failed: "Customers didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
+- Invoices section: "All invoices", always open, below the cards. Its table has Invoice #, Customer (with the "Deleted customer" tag), Date of service, Subtotal, Tax and Final price, with a row's actions "Preview", "Download PDF #<n>" and "Delete invoice #<n>" (the last two icon-only) and a "Details" toggle that opens the job description and the stored line items.
+- Filters: "Month" lists "All months" and each month and year the list has invoices in ("December 2026"), newest first; the switch "Only deleted customers". While the customers are not loaded, no invoice is tagged and the switch is off and disabled. The list note is the count ("8 invoices", "3 of 8 invoices" when filtered) and "Newest first".
+- Invoices, empty: "No invoices yet", "Generate an invoice for a job, and it will be listed here.", and "Generate invoice". Filtered empty: "No invoices in December 2026 for deleted customers" (or the variant for one filter), "Change the filters above to see more.", and "Show all invoices". Failed: "Invoices didn't load", with the customers' sentence and "Try again".
+- Delete invoice: "Delete invoice #<n>?", "This can't be undone.", Cancel and "Delete invoice"; the toast is "Invoice deleted". Delete customer: "Delete <name>?", "Their invoices stay in the list under "deleted customers". This can't be undone.", Cancel and "Delete customer"; the toast is "Customer deleted".
+
 ### Create customer (`/create`)
 Purpose: add a customer: company, contact, phone, email and address
 
@@ -183,6 +192,11 @@ Purpose: one customer's details and their invoices
 Answers:
 - What have I billed this customer?
 
+Notes (phase 4.3, #207):
+- Header panel: the initials avatar, the customer's name as the title, the city and state as a caption, "Edit customer" (secondary) and "Delete customer" (quiet delete; its dialog and toast are Home's, then it goes to Home). Under it, a paper card of details: contact, phone, email and the address.
+- Invoices: "Invoices", the same table as Home without its Customer column and "Only deleted customers" switch, with the same empty, loading and failed states.
+- Customer not found (a 404): "Customer not found", "This customer may have been deleted. Go back to your customers.", and "Go to customers". Any other failure: "Customer details didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
+
 ### Business (`/business`)
 Purpose: the user's business profile: name, phone, email, address and the payment methods they accept; the invoice PDF prints it
 
@@ -202,7 +216,9 @@ Notes:
 - It is the sign-in card's layout; the API's own "Route not found" answer is separate and never shown here.
 
 ## Interaction patterns
-- Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted
+- Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted. Its look lives in `FRONTEND/src/index.css` (sweetalert2's own variables, set on its container): paper, an `ink` 40% scrim, a secondary Cancel and a `danger` confirm button, and a call passes no colors. A call sets `reverseButtons`, so Cancel comes first in the markup and the tab order
+- Switch squash: while a MUI switch is pressed its thumb stretches, and eases back when it is released (set once in `FRONTEND/src/theme.js`, so every switch has it). It does nothing under `prefers-reduced-motion`
+- Skeleton fade-in: loaded content fades in over the skeleton that stood in its place (`FadeIn` in `FRONTEND/src/components/ListState.jsx`, with the empty and failed states). Skeletons pulse, and neither the pulse nor the fade runs under `prefers-reduced-motion`
 - Feedback: react-toastify toasts for success and failure
 - Keyboard focus: every MUI button, pagination item and switch shows a 2px `ink` ring with a 2px offset (white inside the dark navigation bar); the rule is in `FRONTEND/src/index.css`. Every link and button in the navigation bar has a 2px white ring with a 2px offset (`focus-visible:outline-white` on the links, the same `index.css` rule on MUI's Sign out button)
 - Navigation: the logo and the "InvoiceMe" wordmark are one link to Home, named "InvoiceMe, home". While signed in the bar also has "Customers" and "New invoice", and the link of the current page carries `aria-current="page"` and an underline
