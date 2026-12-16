@@ -24,9 +24,17 @@ export const formatDateOfService = (value) => {
   return `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}`;
 };
 
-// The month, 1 to 12, of a YYYY-MM-DD string; null for any other value
-export const monthOfService = (value) => {
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// The year and month of a YYYY-MM-DD string as "YYYY-MM" (the string cut, never parsed into a Date); null for any other value
+export const monthKeyOfService = (value) => {
   if (typeof value !== "string" || !DATE_PATTERN.test(value)) return null;
   const month = Number(value.slice(5, 7));
-  return month >= 1 && month <= 12 ? month : null;
+  return month >= 1 && month <= 12 ? value.slice(0, 7) : null;
+};
+
+// "2026-12" becomes "December 2026"; any other value is returned unchanged
+export const formatMonthKey = (key) => {
+  if (typeof key !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return key;
+  return `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
 };
