@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
-import { Autocomplete, Button, Switch, FormControlLabel, TextField } from "@mui/material";
+import { Autocomplete, Button, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+import { faCircleExclamation, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -206,9 +206,9 @@ const InvoicePage = () => {
           : "The total isn't ready yet");
       }
     }
-    const handleJobInfo = () => {
-      //console.log("test")
-      openTable?setOpenTable(false):setOpenTable(true);
+    // Choosing the selected button again gives null: the mode stays as it is
+    const handleMode = (_, mode) => {
+      if (mode !== null) setOpenTable(mode === "lines");
     }
 
     const fetchData = async () => {
@@ -317,13 +317,29 @@ const InvoicePage = () => {
 
                     <section aria-labelledby="lines-section" className="pt-8">
                         <h2 id="lines-section" className="mb-4 text-lg font-semibold text-ink">Line items</h2>
-                        <FormControlLabel control={<Switch checked={openTable} onChange={handleJobInfo}/>} label="Line items table" />
+                        <ToggleButtonGroup exclusive size="small" value={openTable ? "lines" : "description"} onChange={handleMode} aria-label="How to enter the job">
+                            {[["lines", "Line items"], ["description", "One description"]].map(([value, label]) => (
+                                <ToggleButton
+                                    key={value}
+                                    value={value}
+                                    className="border-field-border px-4 normal-case text-ink aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary"
+                                >
+                                    {label}
+                                </ToggleButton>
+                            ))}
+                        </ToggleButtonGroup>
                         {/* The table stays mounted while hidden, so its rows survive a switch to one description and back */}
                         <div hidden={!openTable} className="mt-4">
                             <TableDescription
                                 initialRows = {carriedRows}
                                 dataCallBack = {setTableLines} />
                         </div>
+                        {openTable && submitted && subtotalMissing && (
+                            <p role="alert" className="mt-2 text-sm text-danger">
+                                <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" className="mr-1.5" />
+                                Add a line with an item, a quantity and a price
+                            </p>
+                        )}
                         {!openTable && (
                             <div className="mt-4 flex flex-col gap-4">
                                 <TextField
@@ -334,13 +350,12 @@ const InvoicePage = () => {
                                     value={jobDescription || ''}
                                     onChange={(e) => setJobDescription(e.target.value)}
                                 />
-                                <TextField
+                                <Field
+                                    id="subtotal"
                                     label="Amount"
-                                    fullWidth
                                     value={manualSubtotal}
                                     onChange={(e) => setManualSubtotal(e.target.value)}
-                                    error={subtotalInvalid}
-                                    helperText={subtotalInvalid ? "Enter an amount like 19.99" : undefined}
+                                    error={subtotalInvalid || (submitted && subtotalMissing) ? "Enter an amount like 19.99" : undefined}
                                     slotProps={{ htmlInput: { className: "text-right tabular-nums" } }}
                                 />
                             </div>
