@@ -19,11 +19,11 @@ export const PAYMENT_METHODS = [
   "PayPal",
 ];
 
-// NODEAPI/utils/validators.js (VALIDATION_PATTERNS)
-const NAME_PATTERN = /^[a-zA-Z0-9\s\-&.,()]+$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ZIP_PATTERN = /^\d{5}(-\d{4})?$/;
-const STATE_PATTERN = /^[A-Z]{2}$/;
+// NODEAPI/utils/validators.js (VALIDATION_PATTERNS); customers.js shares them, as the customer rules are the same
+export const NAME_PATTERN = /^[a-zA-Z0-9\s\-&.,()]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const ZIP_PATTERN = /^\d{5}(-\d{4})?$/;
+export const STATE_PATTERN = /^[A-Z]{2}$/;
 
 export const STATE_HINT = "2 letters, like TX";
 export const ZIP_HINT = "5 digits, like 78702 or 78702-1234";
