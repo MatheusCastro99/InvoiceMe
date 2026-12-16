@@ -19,8 +19,8 @@ import { useBusiness } from "../context/useBusiness";
 // The month filter's value for "no month chosen"
 const ALL_MONTHS = "all";
 
-// Cells in a row, which the full-width detail row spans
-const COLUMN_COUNT = 7;
+// Cells in a row, which the full-width detail row spans: the Customer column is only on Home
+const columnCount = (showCustomer) => (showCustomer ? 7 : 6);
 
 const headerCell = "px-4 py-2 text-sm font-medium text-muted";
 const moneyCell = "px-4 py-3 text-right tabular-nums";
@@ -266,7 +266,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
             <thead className="bg-canvas">
               <tr>
                 <th scope="col" className={headerCell}>Invoice #</th>
-                <th scope="col" className={headerCell}>{showCustomer ? "Customer" : "Company"}</th>
+                {showCustomer && <th scope="col" className={headerCell}>Customer</th>}
                 <th scope="col" className={headerCell}>Date of service</th>
                 <th scope="col" className={`${headerCell} text-right`}>Subtotal</th>
                 <th scope="col" className={`${headerCell} text-right`}>Tax</th>
@@ -284,12 +284,14 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                   <Fragment key={invoice._id}>
                     <tr className={`border-t border-line ${expanded ? "bg-primary-soft" : "hover:bg-primary-soft"}`}>
                       <td className="px-4 py-3 tabular-nums text-muted">{number}</td>
-                      <td className="px-4 py-3">
-                        {invoice.companyName}
-                        {customerIsGone(invoice) && (
-                          <span className="ml-2 inline-block whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-xs text-muted">Deleted customer</span>
-                        )}
-                      </td>
+                      {showCustomer && (
+                        <td className="px-4 py-3">
+                          {invoice.companyName}
+                          {customerIsGone(invoice) && (
+                            <span className="ml-2 inline-block whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-xs text-muted">Deleted customer</span>
+                          )}
+                        </td>
+                      )}
                       <td className="px-4 py-3 tabular-nums">{formatDateOfService(invoice.dateOfService)}</td>
                       <td className={`${moneyCell} text-muted`}>{formatCents(invoice.subtotalCents)}</td>
                       <td className={`${moneyCell} text-muted`}>{formatCents(invoice.taxCents)}</td>
@@ -343,7 +345,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                     </tr>
                     {expanded && (
                       <tr id={detailId} className="bg-primary-soft">
-                        <td colSpan={COLUMN_COUNT} className="px-4 pb-4 pt-1">
+                        <td colSpan={columnCount(showCustomer)} className="px-4 pb-4 pt-1">
                           <p className="text-sm font-medium text-muted">Job description</p>
                           <p className="mt-1 text-base text-ink">{invoice.jobDescription || "No description was saved."}</p>
                           {lines.length > 0 && (
