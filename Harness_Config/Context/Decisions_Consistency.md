@@ -45,7 +45,7 @@ Reason:
 Rules:
 - A change to a validation rule is made on the server first; the client's checks follow it and never accept what the server rejects, or reject what it accepts.
 
-Status: Accepted, pending (the client checks in `InvoicePage.jsx` aligned with `utils/validators.js`)
+Status: Accepted, current (the invoice form's client checks mirror `utils/validators.js`, each pair listed in #209)
 
 ### ADR-004
 The server is the source of the tax rate and the invoice's final price. The rate table, `STATE_TAX_RATES` in `NODEAPI/utils/constants.js`, is the only source of tax rates.
