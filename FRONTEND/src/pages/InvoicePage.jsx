@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import axios from "axios";
 import { Autocomplete, Button, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleExclamation, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faCircleExclamation, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -183,20 +183,21 @@ const InvoicePage = () => {
     }
 
     // A warning leaves the number usable; only an error blocks
-    const invoiceNumValidity = invoiceNumState !== null && invoiceNumState.kind !== "error";
     const newestInvoiceNum = invoicesArr[0]?.invoiceNumber?.trim();
-    // The hint shows whenever an invoice exists and no error is shown
-    const showLastInvoice = Boolean(newestInvoiceNum) && invoiceNumState?.kind !== "error";
+    // The hint is rendered whenever an invoice exists, and hidden (not removed) while an error shows, so the field block keeps one height
+    const hasLastInvoice = Boolean(newestInvoiceNum);
+    const showLastInvoice = hasLastInvoice && invoiceNumState?.kind !== "error";
 
     const dateIsValid = isValidDateOfService(dateOfService);
     const dateHasError = (dateTouched || submitted) && !dateIsValid;
 
     const checkValidity = (e) => {
       setSubmitted(true);
-      if(!(dateIsValid&&invoiceNumValidity) || subtotalCents === null || subtotalMissing) {
+      // A number never left (a blank one, or an Edit Invoice number before the invoice list answered) is checked now and shows its state
+      const numState = invoiceNumState ?? checkInvoiceNum(invoiceNumber ?? "", invoicesArr, carried?.invoiceNumber);
+      if (invoiceNumState === null) setInvoiceNumState(numState);
+      if(!(dateIsValid && numState.kind !== "error") || subtotalCents === null || subtotalMissing) {
         e.preventDefault();
-        // An untouched number shows its state now (a blank one is the error)
-        if (invoiceNumState === null) validateInvoiceNum(invoiceNumber ?? "");
         toast.error("Check the date, the invoice number and the amounts");
       } else if (correspondingTax === undefined || !totalReady) {
         // The fields are fine; the rate (a company is picked) or the server's total is what's missing
@@ -302,15 +303,15 @@ const InvoicePage = () => {
                                     onBlur={(e) => validateInvoiceNum(e.target.value)}
                                     error={invoiceNumState?.kind === "error" ? invoiceNumState.message : undefined}
                                     valid={invoiceNumState?.kind === "valid"}
-                                    hint={invoiceNumState?.kind === "warning" && (
+                                    hint={invoiceNumState?.kind === "warning" ? (
                                         <span className="text-muted">
                                             <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" className="mr-1.5" />
                                             {invoiceNumState.message}
                                         </span>
-                                    )}
+                                    ) : "\u00A0"}
                                     slotProps={{ htmlInput: { "aria-describedby": [invoiceNumState && "invoiceNum-helper-text", showLastInvoice && "invoiceNum-last"].filter(Boolean).join(" ") || undefined } }}
                                 />
-                                {showLastInvoice && <p id="invoiceNum-last" className="mt-1 px-3.5 text-sm text-muted">Last invoice #{newestInvoiceNum}</p>}
+                                {hasLastInvoice && <p id="invoiceNum-last" className={`mt-1 px-3.5 text-sm text-muted${showLastInvoice ? "" : " invisible"}`}>Last invoice #{newestInvoiceNum}</p>}
                             </div>
                         </div>
                     </section>
@@ -322,8 +323,9 @@ const InvoicePage = () => {
                                 <ToggleButton
                                     key={value}
                                     value={value}
-                                    className="border-field-border px-4 normal-case text-ink aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary"
+                                    className="px-4"
                                 >
+                                    {(value === "lines") === openTable && <FontAwesomeIcon icon={faCheck} aria-hidden="true" className="mr-1.5" />}
                                     {label}
                                 </ToggleButton>
                             ))}

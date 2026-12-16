@@ -132,6 +132,24 @@ const theme = createTheme({
         },
       },
     },
+    MuiToggleButton: {
+      // The segmented toggle (the invoice form's "Line items" | "One description"): a field edge and ink text; the selected
+      // segment takes the soft fill, the primary edge and text, and a bolder weight (its check icon is in the markup)
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          color: "var(--color-ink)",
+          borderColor: "var(--color-field-border)",
+          "&.Mui-selected": {
+            color: "var(--color-primary)",
+            backgroundColor: "var(--color-primary-soft)",
+            borderColor: "var(--color-primary)",
+            fontWeight: 600,
+            "&:hover": { backgroundColor: "var(--color-primary-soft)" },
+          },
+        },
+      },
+    },
     MuiPaginationItem: {
       styleOverrides: {
         root: {
