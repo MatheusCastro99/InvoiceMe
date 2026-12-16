@@ -3,14 +3,11 @@ import { Link, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
 import {Select} from "flowbite-react"
-import Divider from '@mui/material/Divider'
-import { Chip, Switch, FormControlLabel } from "@mui/material";
+import { Button, Switch, FormControlLabel, TextField } from "@mui/material";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import CollapsibleImport from 'react-collapsible';
-const Collapsible = CollapsibleImport && (CollapsibleImport.default || CollapsibleImport);
 import CustomerInfo from "../components/CustomerInfo";
 import TableDescription from "../components/TableDescription";
 import API_ENDPOINTS from "../config/apiConfig";
@@ -257,13 +254,30 @@ const InvoicePage = () => {
     // Run once on mount: the carried invoice (if any) is read from router state and checked against the lists just fetched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect( () => {fetchData(), getInvoices()},[]);
-        return (
-            <div className="max-w-xl bg-white shadow-lg mx-auto p-7 rounded-sm mt-6">
-                <h2 id="home" className="font-semibold text-2xl mb-4 block text-center">
-                    Generate Invoice
-                </h2>
-                <div className="w-full px-4">
-                    <div className="mt-3">
+
+    const taxLabel = correspondingTax === undefined
+        ? "Tax"
+        : `Tax, ${tempCustomer.stateAddress ? `${tempCustomer.stateAddress} ` : ""}at ${correspondingTax}%`;
+    const shownSubtotal = subtotalCents === null || subtotalMissing ? "—" : formatCents(subtotalCents);
+    // With no amount there is nothing to total, so the tax and the total wait too
+    const shownReady = totalReady && !subtotalMissing;
+
+    return (
+        <main className="mx-auto mt-6 w-full max-w-5xl sm:mt-8">
+            <header className="glass-panel flex flex-wrap items-start justify-between gap-4 p-6">
+                <div>
+                    <h1 id="home" className="text-2xl font-semibold text-ink">Generate invoice</h1>
+                    <p className="mt-2 text-base text-muted">
+                        Pick the customer, the date of service and the line items. The tax follows the customer's state.
+                    </p>
+                </div>
+                <Button variant="outlined" component={Link} to="/">Cancel</Button>
+            </header>
+
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
+                <div className="paper divide-y divide-line p-4 sm:p-8 lg:col-span-2">
+                    <section aria-labelledby="customer-section" className="pb-8">
+                        <h2 id="customer-section" className="mb-4 text-lg font-semibold text-ink">Customer</h2>
                         <Select value={pickedId || "Select Company"} onChange = {(e)=>(requestInfo(e))} id="customers" required>
                             <option>Select Company</option>
                             {customers?.map((customers, index) => {
@@ -272,148 +286,116 @@ const InvoicePage = () => {
                                 )
                             })}
                         </Select>
-                    </div>
-                      <div className="mt-3">
-                          <div>
-                            <CustomerInfo
-                              customer = {tempCustomer}/>
-                          </div>
-                          <div className="flex justify-center px-10 mt-5">
-                            <Link
-                              to={`/edit/${tempCustomer._id}`}
-                              className="inline-block w-1/2 text-center shadow-md text-sm bg-blue-500 text-white rounded-lg px-4 py-1 font-bold transition ease-in-out duration-300 hover:scale-110 hover:bg-blue-600 hover:cursor-pointer">
-                              Update
-                            </Link>
-                          </div>
-                      </div>
+                        <CustomerInfo customer={tempCustomer} />
+                        {tempCustomer._id && (
+                            <div className="mt-2">
+                                <Button variant="text" component={Link} to={`/edit/${tempCustomer._id}`}>Edit customer</Button>
+                            </div>
+                        )}
+                    </section>
+
+                    <section aria-labelledby="job-section" className="py-8">
+                        <h2 id="job-section" className="mb-4 text-lg font-semibold text-ink">Job</h2>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <LocalizationProvider dateAdapter={AdapterDayjs}>
+                                <DatePicker
+                                    label="Date of service"
+                                    format="MM/DD/YYYY"
+                                    value={dateOfService ? dayjs(dateOfService) : null}
+                                    onChange={(v) => setDateOfService(v?.isValid() ? v.format("YYYY-MM-DD") : "")}
+                                    slotProps={{
+                                        textField: {
+                                            id: "dateField",
+                                            fullWidth: true,
+                                            error: dateHasError,
+                                            helperText: dateHasError ? "Enter a real date as MM/DD/YYYY" : undefined,
+                                            onBlur: () => setDateTouched(true),
+                                        },
+                                    }}
+                                />
+                            </LocalizationProvider>
+                            <div>
+                                <label htmlFor="invoiceNum" className="mb-1 block text-sm font-medium text-muted">Invoice number</label>
+                                <input
+                                    type="text"
+                                    id="invoiceNum"
+                                    value={invoiceNumber || ''}
+                                    onChange={(e) => setInvoiceNumber(e.target.value)}
+                                    onBlur={(e) => validateInvoiceNum(e.target.value)}
+                                    aria-invalid={invoiceNumInvalid}
+                                    className={`w-full rounded border p-2 ${invoiceNumChecked ? (invoiceNumValidity ? "border-primary" : "border-danger") : "border-field-border"}`}
+                                />
+                            </div>
+                        </div>
+                    </section>
+
+                    <section aria-labelledby="lines-section" className="pt-8">
+                        <h2 id="lines-section" className="mb-4 text-lg font-semibold text-ink">Line items</h2>
+                        <FormControlLabel control={<Switch checked={openTable} onChange={handleJobInfo}/>} label="Line items table" />
+                        {/* The table stays mounted while hidden, so its rows survive a switch to one description and back */}
+                        <div hidden={!openTable} className="mt-4">
+                            <TableDescription
+                                initialRows = {carriedRows}
+                                dataCallBack = {setTableLines} />
+                        </div>
+                        {!openTable && (
+                            <div className="mt-4 flex flex-col gap-4">
+                                <TextField
+                                    label="Job description"
+                                    multiline
+                                    minRows={3}
+                                    fullWidth
+                                    value={jobDescription || ''}
+                                    onChange={(e) => setJobDescription(e.target.value)}
+                                />
+                                <TextField
+                                    label="Amount"
+                                    fullWidth
+                                    value={manualSubtotal}
+                                    onChange={(e) => setManualSubtotal(e.target.value)}
+                                    error={subtotalInvalid}
+                                    helperText={subtotalInvalid ? "Enter an amount like 19.99" : undefined}
+                                    slotProps={{ htmlInput: { className: "text-right tabular-nums" } }}
+                                />
+                            </div>
+                        )}
+                    </section>
                 </div>
-                <div className="mt-7 mb-3 px-3">
-                  <Collapsible trigger={<Divider variant="middle" className="bg-color-red"><Chip label="Job Information ⤵" size="small" /></Divider>} open={true}>
-                    <div className="rows mt-2">
-                    <div className="ml-3 font-semibold"><FormControlLabel control={<Switch checked={openTable} onChange={handleJobInfo}/>}/>Table Form</div>
-                        <div className="ml-4 mb-2 w-1/2">
-                          <LocalizationProvider dateAdapter={AdapterDayjs}>
-                            <DatePicker
-                              label="Date of Service"
-                              format="MM/DD/YYYY"
-                              value={dateOfService ? dayjs(dateOfService) : null}
-                              onChange={(v) => setDateOfService(v?.isValid() ? v.format("YYYY-MM-DD") : "")}
-                              slotProps={{
-                                textField: {
-                                  id: "dateField",
-                                  size: "small",
-                                  fullWidth: true,
-                                  error: dateHasError,
-                                  helperText: dateHasError ? "Enter a real date as MM/DD/YYYY" : undefined,
-                                  onBlur: () => setDateTouched(true),
-                                },
-                              }}
-                            />
-                          </LocalizationProvider>
+
+                <aside aria-labelledby="totals-heading" className="paper p-6 lg:sticky lg:top-24">
+                    <h2 id="totals-heading" className="mb-4 text-lg font-semibold text-ink">Totals</h2>
+                    <dl className="flex flex-col gap-2 text-base">
+                        <div className="flex justify-between gap-4">
+                            <dt className="text-muted">Subtotal</dt>
+                            <dd className="tabular-nums text-ink">{shownSubtotal}</dd>
                         </div>
-                        <label className="mb-2 block font-semibold row">
-                          Invoice Number:
-                        </label>
-                        <input
-                          type="text"
-                          id="invoiceNum"
-                          value={invoiceNumber || ''}
-                          onChange={(e) => setInvoiceNumber(e.target.value)}
-                          onBlur={(e) => validateInvoiceNum(e.target.value)}
-                          aria-invalid={invoiceNumInvalid}
-                          className={`w-1/2 font-semibold text-lg mb-2 ml-4 block row${invoiceNumChecked ? (invoiceNumValidity ? " border border-primary" : " border border-red-500") : ""}`}
-                          placeholder="Enter Invoice Number"
-                        />
-                      </div>
-                      <div><Collapsible open={openTable}>
-                        <div>
-                          <TableDescription 
-                            initialRows = {carriedRows}
-                            dataCallBack = {setTableLines} />
+                        <div className="flex justify-between gap-4">
+                            <dt className="text-muted">{taxLabel}</dt>
+                            <dd className="tabular-nums text-ink">{shownReady ? formatCents(taxCents) : "—"}</dd>
                         </div>
-                      </Collapsible></div>
-                      <div><Collapsible open={!openTable}>
-                        <label className="mb-2 block font-semibold">
-                          Job Description
-                        </label>
-                        <textarea
-                          type="text"
-                          value={jobDescription || ''}
-                          onChange={(e) => setJobDescription(e.target.value)}
-                          className="w-full font-semibold text-lg mb-2 block text-center"
-                          placeholder="Enter Job Description"
-                        />
-                      </Collapsible></div>
-                    <div>
-                        <label className="mb-2 mt-2 block font-semibold">
-                          Subtotal
-                        </label>
-                        <input
-                          readOnly={openTable}
-                          type="text"
-                          value={openTable ? (subtotalCents === null ? "—" : subtotalMissing ? "" : centsToDollarString(subtotalCents)) : manualSubtotal}
-                          onChange={(e) => setManualSubtotal(e.target.value)}
-                          aria-invalid={subtotalInvalid}
-                          aria-describedby={subtotalInvalid ? "subtotalError" : undefined}
-                          className={`w-full font-semibold text-lg mb-2 block text-right${subtotalInvalid ? " border border-red-500" : ""}`}
-                          placeholder="Enter Job Subtotal"
-                        />
-                        {subtotalInvalid && <p id="subtotalError" className="text-sm text-red-600 text-right mb-2">Enter an amount like 19.99</p>}
-                    </div>
-                    <div>
-                        <label className="mb-2 block font-semibold">
-                          Taxes
-                        </label>
-                        <div style ={{display:"flex", justifyContent: "space-evenly"}}>
-                        <label 
-                          readOnly = {true}
-                          type="text"
-                          className="inline-block font-semibold mb-2 text-center"
-                          placeholder="State Taxes">
-                            {tempCustomer.stateAddress||"Select a State for this company"}
-                        </label>
-                        <label 
-                          readOnly = {true}
-                          type="text"
-                          className="inline-block font-semibold mb-2 text-center"
-                          placeholder="State Taxes">
-                            {correspondingTax === undefined ? "—" : correspondingTax}%
-                        </label>
-                        <label 
-                          readOnly = {true}
-                          type="text"
-                          className="inline-block font-semibold mb-2 text-center"
-                          placeholder="State Taxes">
-                            {totalReady ? formatCents(taxCents) : "—"}
-                          </label>
+                        <div className="mt-2 flex items-baseline justify-between gap-4 border-t-2 border-ink pt-4">
+                            <dt className="text-lg font-semibold text-ink">Total</dt>
+                            <dd className="text-3xl font-bold tabular-nums text-ink" aria-live="polite">{shownReady ? formatCents(finalPriceCents) : "—"}</dd>
                         </div>
-                    </div>
-                    <div>
-                        <label className="mb-2 block font-semibold">
-                          Total
-                        </label>
-                        <input
-                          readOnly = {true}
-                          type="text"
-                          className="w-full font-semibold text-lg mb-2 block text-center"
-                          placeholder="Total Price"
-                          value={totalReady ? formatCents(finalPriceCents) : "—"}
-                        />
-                    </div>
-                  </Collapsible>
-                </div>
-                <div className="w-full flex justify-center">
-                    <Link
-                      id="pdfButton"
-                      to = {`/pdfPage`}
-                      onClick={checkValidity}
-                      state= {{customerInfo: tempCustomer, subtotalCents: subtotalCents, taxRate: correspondingTax, taxCents: taxCents, finalPriceCents: finalPriceCents, jobDescription: jobDescription, dateOfService: dateOfService, invoiceNumber: invoiceNumber?.trim(), lineItems: lineItems}}
-                      className={`inline-block w-1/2 text-center shadow-md text-sm bg-blue-500 text-white rounded-lg px-4 py-1 font-bold transition ease-in-out duration-300 hover:scale-110 hover:bg-blue-600 ${invoiceNumInvalid ? "hover:cursor-not-allowed" : "hover:cursor-pointer"}`}>
-                      Generate PDF
-                  </Link>
-                </div>      
+                    </dl>
+                    <p className="mt-4 text-sm text-muted">
+                        The tax and the total are worked out by the server from the customer's state.
+                    </p>
+                    <Button
+                        id="pdfButton"
+                        variant="contained"
+                        fullWidth
+                        className="mt-6 py-2 text-base"
+                        component={Link}
+                        to="/pdfPage"
+                        onClick={checkValidity}
+                        state={{customerInfo: tempCustomer, subtotalCents: subtotalCents, taxRate: correspondingTax, taxCents: taxCents, finalPriceCents: finalPriceCents, jobDescription: jobDescription, dateOfService: dateOfService, invoiceNumber: invoiceNumber?.trim(), lineItems: lineItems}}>
+                        Generate PDF
+                    </Button>
+                </aside>
             </div>
-        );
+        </main>
+    );
 }
 
 export default InvoicePage;
