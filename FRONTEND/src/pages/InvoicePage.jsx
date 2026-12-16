@@ -3,11 +3,14 @@ import { Link, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { Autocomplete, Button, Switch, FormControlLabel, TextField } from "@mui/material";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import CustomerInfo from "../components/CustomerInfo";
+import { Field } from "../components/CustomerForm";
 import TableDescription from "../components/TableDescription";
 import API_ENDPOINTS from "../config/apiConfig";
 import { fetchAllCustomers } from "../utils/customers";
@@ -15,6 +18,28 @@ import { isValidDateOfService } from "../utils/date";
 import { parseDollarsToCents, formatCents, centsToDollarString } from "../utils/money";
 
 const digitsOnly = (value) => String(value ?? "").replace(/\D/g, "");
+
+// The invoice number's state against the invoices already stored: { kind: "error" | "warning" | "valid", message }.
+// Same rule as the server (ADR-003): blank and an exact match (after trimming) of a stored number are blocked ("error").
+// A gap or a lower number compared with the newest invoice only warns ("warning"); the number stays usable.
+// The one exception is the number the form was opened with ("Edit Invoice"): it is the invoice being edited, so it is not flagged.
+// Saving that copy is still refused by the server as a duplicate.
+const checkInvoiceNum = (value, invoices, carriedNumber) => {
+  const num = value.trim();
+  const newestNum = invoices[0]?.invoiceNumber?.trim();
+
+  if (num === "") return { kind: "error", message: "Enter an invoice number" };
+  if (typeof carriedNumber === "string" && carriedNumber.trim() === num) return { kind: "valid" };
+  if (invoices.some((invoice) => invoice.invoiceNumber?.trim() === num)) {
+    return { kind: "error", message: `Invoice #${num} already exists. Use another number.` };
+  }
+  if (newestNum && /^\d+$/.test(num) && /^\d+$/.test(newestNum)) {
+    const expected = BigInt(newestNum) + BigInt(1);
+    if (BigInt(num) > expected) return { kind: "warning", message: `This skips numbers after #${newestNum}. You can still use it.` };
+    if (BigInt(num) < expected) return { kind: "warning", message: `This is lower than the last invoice, #${newestNum}. You can still use it.` };
+  }
+  return { kind: "valid" };
+};
 
 const InvoicePage = () => {
     // The invoice carried back from the PDF page ("Edit Invoice"), in either of its two shapes; none when opened from the home page.
@@ -39,8 +64,9 @@ const InvoicePage = () => {
     const [dateOfService, setDateOfService] = useState(carried?.dateOfService || '');
     const [invoiceNumber, setInvoiceNumber]= useState(carried?.invoiceNumber);
     const [dateTouched, setDateTouched] = useState(false);
-    const [invoiceNumValidity, setInvoiceNumValidity] = useState(false);
-    const [invoiceNumChecked, setInvoiceNumChecked] = useState(false);
+    // The invoice number's state once it was left (see checkInvoiceNum); null before. A tried Generate PDF shows every field's state.
+    const [invoiceNumState, setInvoiceNumState] = useState(null);
+    const [submitted, setSubmitted] = useState(false);
     const [invoicesArr, setInvoicesArr] = useState([]);
     const [openTable, setOpenTable] = useState(carriedRows.length > 0);
     // The table's valid lines (each with its displayed line total) and whether every filled row is valid
@@ -152,76 +178,26 @@ const InvoicePage = () => {
       return rate;
     }
 
-    // Same rule as the server (ADR-003): blank and an exact match (after trimming) of a stored number are blocked.
-    // A gap or a lower number compared with the newest invoice only warns.
-    // The one exception is the number the form was opened with ("Edit Invoice"): it is the invoice being edited, so it is not flagged.
-    // Saving that copy is still refused by the server as a duplicate.
     const validateInvoiceNum = (value, invoices = invoicesArr) => {
-      const num = value.trim();
-      const newest = invoices[0];
-      const newestNum = newest?.invoiceNumber?.trim();
-      setInvoiceNumChecked(true);
-
-      if (num === "") {
-        toast.error("Invoice number is required");
-        setInvoiceNumValidity(false);
-        return;
-      }
-
-      if (typeof carried?.invoiceNumber === "string" && carried.invoiceNumber.trim() === num) {
-        setInvoiceNumValidity(true);
-        return;
-      }
-
-      if (invoices.some((invoice) => invoice.invoiceNumber?.trim() === num)) {
-        toast.error(
-          <div>
-              <p>Error: Invoice Number is not unique</p> <br/>
-              <p>last invoice number is #{newestNum}</p>
-          </div>
-        )
-        setInvoiceNumValidity(false);
-        return;
-      }
-
-      setInvoiceNumValidity(true);
-
-      if (newestNum && /^\d+$/.test(num) && /^\d+$/.test(newestNum)) {
-        const expected = BigInt(newestNum) + BigInt(1);
-        if (BigInt(num) > expected) {
-          toast.error(
-            <div>
-                <p>Attention: Invoice Number skipped one or more numbers</p> <br/>
-                <p>last invoice number is #{newestNum}</p> <br/>
-                <p>If you wish to proceed, ignore this warning</p>
-            </div>
-          )
-        }
-        else if (BigInt(num) < expected) {
-          toast.error(
-            <div>
-                <p>Attention: Invoice Number is lower than the last invoice number</p> <br/>
-                <p>last invoice number is #{newestNum}</p> <br/>
-                <p>If you wish to proceed, ignore this warning</p>
-            </div>
-          )
-        }
-      }
+      setInvoiceNumState(checkInvoiceNum(value, invoices, carried?.invoiceNumber));
     }
 
-    const invoiceNumInvalid = invoiceNumChecked && !invoiceNumValidity;
+    // A warning leaves the number usable; only an error blocks
+    const invoiceNumValidity = invoiceNumState !== null && invoiceNumState.kind !== "error";
+    const newestInvoiceNum = invoicesArr[0]?.invoiceNumber?.trim();
+    // The hint shows whenever an invoice exists and no error is shown
+    const showLastInvoice = Boolean(newestInvoiceNum) && invoiceNumState?.kind !== "error";
 
     const dateIsValid = isValidDateOfService(dateOfService);
-    const dateHasError = dateTouched && !dateIsValid;
+    const dateHasError = (dateTouched || submitted) && !dateIsValid;
 
     const checkValidity = (e) => {
+      setSubmitted(true);
       if(!(dateIsValid&&invoiceNumValidity) || subtotalCents === null || subtotalMissing) {
         e.preventDefault();
-        toast.error(
-          <div>
-              <p>Check Date, Invoice Number, and Subtotal</p> <br/>
-          </div>
-        )
+        // An untouched number shows its state now (a blank one is the error)
+        if (invoiceNumState === null) validateInvoiceNum(invoiceNumber ?? "");
+        toast.error("Check the date, the invoice number and the amounts");
       } else if (correspondingTax === undefined || !totalReady) {
         // The fields are fine; the rate (a company is picked) or the server's total is what's missing
         e.preventDefault();
@@ -318,16 +294,23 @@ const InvoicePage = () => {
                                 />
                             </LocalizationProvider>
                             <div>
-                                <label htmlFor="invoiceNum" className="mb-1 block text-sm font-medium text-muted">Invoice number</label>
-                                <input
-                                    type="text"
+                                <Field
                                     id="invoiceNum"
+                                    label="Invoice number"
                                     value={invoiceNumber || ''}
                                     onChange={(e) => setInvoiceNumber(e.target.value)}
                                     onBlur={(e) => validateInvoiceNum(e.target.value)}
-                                    aria-invalid={invoiceNumInvalid}
-                                    className={`w-full rounded border p-2 ${invoiceNumChecked ? (invoiceNumValidity ? "border-primary" : "border-danger") : "border-field-border"}`}
+                                    error={invoiceNumState?.kind === "error" ? invoiceNumState.message : undefined}
+                                    valid={invoiceNumState?.kind === "valid"}
+                                    hint={invoiceNumState?.kind === "warning" && (
+                                        <span className="text-muted">
+                                            <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" className="mr-1.5" />
+                                            {invoiceNumState.message}
+                                        </span>
+                                    )}
+                                    slotProps={{ htmlInput: { "aria-describedby": [invoiceNumState && "invoiceNum-helper-text", showLastInvoice && "invoiceNum-last"].filter(Boolean).join(" ") || undefined } }}
                                 />
+                                {showLastInvoice && <p id="invoiceNum-last" className="mt-1 px-3.5 text-sm text-muted">Last invoice #{newestInvoiceNum}</p>}
                             </div>
                         </div>
                     </section>

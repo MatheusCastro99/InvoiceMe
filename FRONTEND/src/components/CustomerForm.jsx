@@ -19,7 +19,7 @@ import { validateCustomerValues } from "../utils/customers";
 const CHECKED = ["companyName", "phoneNumber", "companyEmail", "stateAddress", "zipAddress"];
 
 // A text field whose state shows under it: an invalid one in danger, a valid one in primary, each with an icon and words
-const Field = ({ error, valid, hint, ...props }) => {
+export const Field = ({ error, valid, hint, ...props }) => {
   let helper = hint;
   if (error) {
     helper = (

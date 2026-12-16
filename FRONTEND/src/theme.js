@@ -119,6 +119,19 @@ const theme = createTheme({
         },
       },
     },
+    MuiPickersOutlinedInput: {
+      // The date picker's own outlined input, so MuiOutlinedInput's rules don't reach it: the same edge, focus and error rules
+      styleOverrides: {
+        root: {
+          "& .MuiPickersOutlinedInput-notchedOutline": { borderColor: "var(--color-field-border)" },
+          "&.Mui-focused .MuiPickersOutlinedInput-notchedOutline": {
+            borderColor: "var(--color-primary)",
+            borderWidth: 2,
+          },
+          "&.Mui-error .MuiPickersOutlinedInput-notchedOutline": { borderColor: "var(--color-danger)", borderWidth: 2 },
+        },
+      },
+    },
     MuiPaginationItem: {
       styleOverrides: {
         root: {
