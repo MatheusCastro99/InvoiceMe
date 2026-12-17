@@ -68,7 +68,7 @@ One file per route.
 - CreatePage.jsx: `/create`, a new customer: the header panel and `CustomerForm`
 - EditPage.jsx: `/edit/:id`, an existing customer: loads it (`loading`, `ready`, `notFound` or `error`), then the header panel and `CustomerForm`
 - InvoicePage.jsx: `/invoice`, the invoice form: customer, line items, tax
-- PdfPage.jsx: `/pdfPage`, the invoice preview, where it is saved and downloaded as a PDF
+- PdfPage.jsx: `/pdfPage`, the invoice preview: the header panel with Save invoice (while unsaved), Edit invoice and Download PDF, the preview, and the empty state with no invoice in the router state
 - ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices; the customer (`loading`, `ready`, `notFound` or `error`) and the invoices each keep a status
 - BusinessPage.jsx: `/business`, the business profile form, with the payment methods and the invoice layout (three cards in a radio group); with a first sign-in it carries the welcome notice and "Skip for now"
 - NotFoundPage.jsx: any path with no route (`*`), outside the guard: "Page not found" and a "Go to home" button
@@ -80,6 +80,7 @@ One file per route.
 - Customer.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
 - CustomerInfo.jsx: the invoice form's bill-to summary of the picked customer
 - CustomerForm.jsx: the customer form Create and Edit share: the sections, fields, state-by-state messages and validity (React state, from `validateCustomerValues`); its `Field` is also the invoice form's invoice number and amount field
+- InvoicePreview.jsx: the PDF in an iframe of its own (`usePDF`): a skeleton while it is made, a failed state with "Try again" when it can't be, and the PDF fading in
 - LayoutThumbnail.jsx: the drawn sketch of one PDF layout on the Business page's layout cards (inline SVG in the tokens, `aria-hidden`)
 - ListState.jsx: `EmptyState`, `FailedState` ("Try again") and `FadeIn`, the shared states of a list (UI_Guidelines.md)
 - TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables; `TableInvoice` takes `invoices`, `status`, `onRetry`, `getInvoices`, `customers`, `customersStatus` and `showCustomer` (Home passes it; a profile does not)

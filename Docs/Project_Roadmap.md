@@ -83,4 +83,4 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
 
 ## Deferred from the bug backlog ([#153](https://github.com/MatheusCastro99/InvoiceMe/issues/153))
 
-- A saved invoice can't be updated in place: there is no update endpoint, so "Edit Invoice" makes a copy that must take a new invoice number. Add an update endpoint and use it from the edit flow.
+- A saved invoice can't be updated in place: there is no update endpoint, so "Edit invoice" makes a copy that must take a new invoice number. Add an update endpoint and use it from the edit flow.

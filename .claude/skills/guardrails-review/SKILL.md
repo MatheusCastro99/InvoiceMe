@@ -86,7 +86,7 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 These have already happened in this project. Check the change against each one.
 
 - A $0 subtotal is a value, not a missing one: test for null or empty, not falsiness (#153).
-- Edit Invoice opens with its own number, and the duplicate check must not flag it (#153).
+- Edit invoice opens with its own number, and the duplicate check must not flag it (#153).
 - A failed tax-rate call reaches the user as an error, and only the latest customer pick's answer is applied (#153).
 - A `YYYY-MM-DD` string parsed with `new Date()` and shown in local time is the day before west of UTC: format the string, don't parse it (#138).
 - Mongoose casts a number to a Date, so the validator checks that `dateOfService` is a string first (#138).
