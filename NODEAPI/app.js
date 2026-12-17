@@ -63,7 +63,7 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "InvoiceMe Business Maintenance API",
-    version: "v2.51",
+    version: "v2.6",
     status: "running",
   });
 });

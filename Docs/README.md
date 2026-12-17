@@ -2,7 +2,7 @@
 
 A comprehensive, production-ready CRUD application for managing customers and generating invoices for a small businesses.
 
-**Version:** 2.51
+**Version:** 2.6
 **Status:** Production-ready MVP
 **Stack:** MERN (MongoDB, Express.js, React.js, Node.js) + Tailwind CSS
 
@@ -138,7 +138,11 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.51 (current)
+### v2.6 (current)
+
+The invoice PDF has three layouts, Letterhead, Side column and Emerald band, chosen once on the Business page and used by every PDF, including one downloaded again for an older invoice. The PDF is US Letter, repeats its column headings on each page, never splits a row across pages, prints "Invoice #<n>, page x of y" on invoices of two or more pages and leaves out a line whose field is empty. The preview page has a header panel, a loading skeleton and failed and empty states. The business profile gains `invoiceLayout` (API v2.6).
+
+### v2.51
 
 Small backlog fixes (#153): a request with no body answers 400 like an empty one instead of 500, and updating a customer deleted a moment earlier answers 404. On the screens: the invoice form shows "—%" until a company's rate arrives, Home says "Loading" until the customers arrive, "Deleted Companies" (now "Only deleted customers") lists only invoices whose customer is gone, a profile honors the month filter, error messages from the API are shown as they are, buttons and switches show a focus ring when tabbed to, and an unknown address shows a "Page not found" page.
 

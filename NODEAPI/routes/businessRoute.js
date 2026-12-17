@@ -1,6 +1,6 @@
 /**
  * Business Routes
- * API v2.4+
+ * API v2.4+ (invoiceLayout: v2.6)
  * Base: /api/v2/business
  */
 
@@ -26,6 +26,7 @@ router.get("/", getBusiness);
  * @body {string} phoneNumber - Required
  * @body {string} email, streetAddress, cityAddress, stateAddress, zipAddress - Optional
  * @body {string[]} paymentMethods - Optional, distinct labels from the fixed list
+ * @body {string} invoiceLayout - Optional, "letterhead" (default), "side-column" or "emerald-band"
  * @returns {Object} { profile, showWelcome: false }: the saved profile
  */
 router.put("/", validateBusinessInput, updateBusiness);

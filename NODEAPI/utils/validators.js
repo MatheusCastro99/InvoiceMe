@@ -4,7 +4,7 @@
  * API v1.0+
  */
 
-const { RESPONSE_MESSAGES, STATE_TAX_RATES, PAYMENT_METHODS } = require("./constants");
+const { RESPONSE_MESSAGES, STATE_TAX_RATES, PAYMENT_METHODS, INVOICE_LAYOUTS } = require("./constants");
 
 const VALIDATION_PATTERNS = {
   phoneNumber: /^(\d{10}|\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4}))$/,
@@ -121,6 +121,7 @@ const validateCustomerData = (data) => {
 // A user's business profile (v2.4). Business name and phone are required; the rest is optional.
 // Each shared field follows the customer's rule; an optional text field must be a string when it is given.
 // Payment methods are a list of distinct labels from PAYMENT_METHODS (a missing list is the empty one).
+// The invoice layout is one of INVOICE_LAYOUTS (v2.6); a missing one is the default, anything else is refused.
 const validateBusinessData = (data) => {
   const errors = [];
 
@@ -163,6 +164,10 @@ const validateBusinessData = (data) => {
       new Set(methods).size !== methods.length)
   ) {
     errors.push("Invalid payment methods");
+  }
+
+  if (data.invoiceLayout !== undefined && !INVOICE_LAYOUTS.includes(data.invoiceLayout)) {
+    errors.push(RESPONSE_MESSAGES.INVOICE_LAYOUT_INVALID);
   }
 
   return {

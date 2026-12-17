@@ -8,7 +8,7 @@
 const asyncHandler = require("express-async-handler");
 const BusinessModel = require("../models/businessModel");
 const UserModel = require("../models/userModel");
-const { RESPONSE_MESSAGES: MESSAGES } = require("../utils/constants");
+const { RESPONSE_MESSAGES: MESSAGES, INVOICE_LAYOUTS } = require("../utils/constants");
 const { normalizePhoneNumber } = require("../utils/validators");
 
 // Sets the user's date once: a user who already has it keeps the first one
@@ -43,6 +43,7 @@ const getBusiness = asyncHandler(async (req, res) => {
  * @route PUT /api/v2/business
  * @body {string} businessName - Required
  * @body {string} phoneNumber - Required
+ * @body {string} invoiceLayout - Optional, one of INVOICE_LAYOUTS; left out is "letterhead"
  */
 const updateBusiness = asyncHandler(async (req, res) => {
   const { body } = req;
@@ -58,6 +59,8 @@ const updateBusiness = asyncHandler(async (req, res) => {
     stateAddress: textOrEmpty(body.stateAddress),
     zipAddress: textOrEmpty(body.zipAddress),
     paymentMethods: Array.isArray(body.paymentMethods) ? body.paymentMethods : [],
+    // The validator refused anything else; a layout left out is the default (the profile is replaced as a whole)
+    invoiceLayout: body.invoiceLayout ?? INVOICE_LAYOUTS[0],
   };
 
   // One atomic upsert on the unique ownerId: a profile is created or replaced, never duplicated

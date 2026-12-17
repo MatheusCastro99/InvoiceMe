@@ -3,12 +3,12 @@
  * A user's business profile (ADR-015): the details the invoice PDF prints at the top. One per user: the
  * unique index on `ownerId` is what keeps it one, so the controller upserts by owner instead of
  * checking first. server.js builds the index before the API takes requests (BusinessModel.init()).
- * API v2.4+
+ * API v2.4+ (invoiceLayout: v2.6)
  */
 
 const mongoose = require("mongoose");
 const { normalizePhoneNumber } = require("../utils/validators");
-const { PAYMENT_METHODS } = require("../utils/constants");
+const { PAYMENT_METHODS, INVOICE_LAYOUTS } = require("../utils/constants");
 
 const businessSchema = mongoose.Schema(
   {
@@ -42,6 +42,13 @@ const businessSchema = mongoose.Schema(
     paymentMethods: {
       type: [{ type: String, enum: PAYMENT_METHODS }],
       default: [],
+    },
+
+    // The PDF layout every invoice uses; Mongoose also fills the default into a profile saved before v2.6 when it is read
+    invoiceLayout: {
+      type: String,
+      enum: INVOICE_LAYOUTS,
+      default: INVOICE_LAYOUTS[0],
     },
   },
   {

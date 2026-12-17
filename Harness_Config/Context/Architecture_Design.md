@@ -104,7 +104,7 @@ One controller per router: customerController.js, invoiceController.js, taxContr
 ### NODEAPI/models/
 - userModel.js: the User collection, one record per Entra `oid` (ADR-015); `businessPromptDoneAt` is set once, by a business save or skip
 - customerModel.js: the Customer collection; `ownerId` (the User it belongs to), and the phone number is unique per owner
-- businessModel.js: the Business collection, the user's business profile (ADR-015); `ownerId` is unique, so a user has one profile, and `paymentMethods` holds labels from `PAYMENT_METHODS`
+- businessModel.js: the Business collection, the user's business profile (ADR-015); `ownerId` is unique, so a user has one profile, `paymentMethods` holds labels from `PAYMENT_METHODS`, and `invoiceLayout` is one of `INVOICE_LAYOUTS` (default `letterhead`, also filled in when a profile saved before v2.6 is read)
 - invoiceModel.js: the Invoice collection; `ownerId`, and the invoice number is unique per owner; an invoice stores a copy of the customer's fields and the customer's `customerId`, which only finds a customer's invoices (ADR-008), and its money as integer cents with `lineItems`
 
 ### NODEAPI/middlewares/

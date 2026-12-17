@@ -282,3 +282,12 @@ Currently, 5 states are available for auto tax calculation. They are:
 - A request with no body (no content type, nothing sent) is treated as an empty one: `app.js` sets `req.body ??= {}` after the body parsers. `POST /customers`, `PUT /customers/:id`, `PUT /business`, `POST /invoices`, `POST /tax/rate` and `POST /tax/calculate` answered 500 for it; they now answer the same 400 and per-field "required" messages as `{}`. Malformed JSON still answers 400.
 - `PUT /customers/:id`: a customer deleted between the read and the update now answers 404 `Customer not found` (it answered 200 with `data: null`). The update asks for the new document with `returnDocument: "after"`, which replaces the deprecated `new: true` and its Mongoose warning.
 - `GET /` now answers `version: "v2.51"`.
+
+## v2.6
+
+### The invoice PDF's layout (#210, ADR-015):
+
+- The business profile gains `invoiceLayout`: `letterhead` (the default), `side-column` or `emerald-band`. `GET /business` answers it; `PUT /business` saves it, and a save that leaves it out stores `letterhead`, because the profile is replaced as a whole. A profile saved before this version needs no migration: Mongoose fills the default in when the document is read.
+- New `INVOICE_LAYOUTS` in `utils/constants.js` (the default first) and the message `RESPONSE_MESSAGES.INVOICE_LAYOUT_INVALID` ("Invalid invoice layout"). `validateBusinessData` accepts a missing layout and refuses any other value that is not in the list (null, an empty string, a list, an unknown name) with that message.
+- The frontend's invoice PDF moves to its own files and uses the profile's layout for every PDF: the preview and the downloads in the invoice tables.
+- `GET /` now answers `version: "v2.6"`.
