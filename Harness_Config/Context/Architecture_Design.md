@@ -78,6 +78,7 @@ One file per route.
 - RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
 - PageBackdrop.jsx: the decorative molten backdrop at the top of every page (blurred `primary` shapes fading into `canvas`, `aria-hidden`), rendered once by `App.jsx`
 - Customer.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
+- ConfirmDeleteDialog.jsx: the delete confirmation Customer, CustomerProfile and TableInvoice share: a MUI `Dialog` (`alertdialog`) whose danger button deletes on a 1s hold or two presses (one press under reduced motion); it takes `open`, `title`, `body`, `confirmLabel`, `onConfirm` and `onClose`
 - CustomerInfo.jsx: the invoice form's bill-to summary of the picked customer
 - CustomerForm.jsx: the customer form Create and Edit share: the sections, fields, state-by-state messages and validity (React state, from `validateCustomerValues`); its `Field` is also the invoice form's invoice number and amount field
 - InvoicePreview.jsx: the PDF in an iframe of its own (made with `pdf()`, as a download is): a skeleton while it is made, a failed state with "Try again" when it can't be, and the PDF fading in

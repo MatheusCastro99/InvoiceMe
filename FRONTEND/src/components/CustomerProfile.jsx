@@ -1,12 +1,13 @@
 import axios from "axios";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@mui/material";
 import { toast } from "react-toastify";
-import Swal from "sweetalert2";
 import API_ENDPOINTS from "../config/apiConfig";
 import { FadeIn } from "./ListState";
 import { initialsOf } from "../utils/customers";
 import { formatPhoneNumber } from "../utils/phone";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 // One term of the details list: a label and its value, or a dash when the customer has none
 const Detail = ({ label, children }) => (
@@ -46,28 +47,19 @@ const ProfileSkeleton = () => (
  */
 const CustomerProfile = ({ customer }) => {
     const navigate = useNavigate()
+    // Whether the delete confirmation is open
+    const [confirming, setConfirming] = useState(false);
 
     if (!customer) return <ProfileSkeleton />;
 
     const deleteCustomer = async (id) => {
-        const result = await Swal.fire({
-            title: `Delete ${customer.companyName}?`,
-            text: "Their invoices stay in the list under \"deleted customers\". This can't be undone.",
-            showCancelButton: true,
-            cancelButtonText: "Cancel",
-            confirmButtonText: "Delete customer",
-            reverseButtons: true,
-            focusCancel: true,
-        })
-
-        if (result.isConfirmed) {
-            try {
-              await axios.delete(API_ENDPOINTS.CUSTOMERS.DELETE(id));
-              toast.success("Customer deleted");
-              navigate("/")
-            } catch (error) {
-              toast.error(error.response?.data?.message ?? error.message);
-            }
+        setConfirming(false);
+        try {
+            await axios.delete(API_ENDPOINTS.CUSTOMERS.DELETE(id));
+            toast.success("Customer deleted");
+            navigate("/")
+        } catch (error) {
+            toast.error(error.response?.data?.message ?? error.message);
         }
     };
 
@@ -93,7 +85,7 @@ const CustomerProfile = ({ customer }) => {
                     <Button variant="outlined" component={Link} to={`/edit/${customer._id}`}>
                         Edit customer
                     </Button>
-                    <Button variant="text" color="error" onClick={() => deleteCustomer(customer._id)}>
+                    <Button variant="text" color="error" onClick={() => setConfirming(true)}>
                         Delete customer
                     </Button>
                 </div>
@@ -116,6 +108,15 @@ const CustomerProfile = ({ customer }) => {
                     </Detail>
                 </dl>
             </section>
+
+            <ConfirmDeleteDialog
+                open={confirming}
+                title={`Delete ${customer.companyName}?`}
+                body="Their invoices stay in the list under &quot;deleted customers&quot;. This can't be undone."
+                confirmLabel="Delete customer"
+                onConfirm={() => deleteCustomer(customer._id)}
+                onClose={() => setConfirming(false)}
+            />
         </FadeIn>
     )
 }

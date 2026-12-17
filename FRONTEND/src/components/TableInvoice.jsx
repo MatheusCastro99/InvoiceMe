@@ -4,10 +4,10 @@ import { Button, FormControlLabel, MenuItem, Select, Switch } from "@mui/materia
 import { toast } from "react-toastify";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronDown, faDownload, faFileInvoice, faTrashCan } from "@fortawesome/free-solid-svg-icons";
-import Swal from "sweetalert2";
 import axios from "axios";
 import API_ENDPOINTS from "../config/apiConfig";
 import { downloadInvoicePdf } from "../pdf/downloadInvoicePdf";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { EmptyState, FadeIn, FailedState } from "./ListState";
 import { formatDateOfService, formatMonthKey, monthKeyOfService } from "../utils/date";
 import { formatCents } from "../utils/money";
@@ -60,6 +60,9 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
   const [month, setMonth] = useState(ALL_MONTHS);
   // The invoices whose detail row is open, by id
   const [open, setOpen] = useState({});
+  // The invoice the delete confirmation is about, and whether it is open
+  const [toDelete, setToDelete] = useState(null);
+  const [confirming, setConfirming] = useState(false);
 
   const saveInvoice = async (invoice) => {
     // A PDF made while the profile read failed would print without the business details
@@ -77,25 +80,20 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
   };
 
   const deleteInvoice = async (invoice) => {
-    const result = await Swal.fire({
-      title: `Delete invoice #${invoice.invoiceNumber}?`,
-      text: "This can't be undone.",
-      showCancelButton: true,
-      cancelButtonText: "Cancel",
-      confirmButtonText: "Delete invoice",
-      reverseButtons: true,
-      focusCancel: true,
-    });
-
-    if (result.isConfirmed) {
-      try {
-        await axios.delete(API_ENDPOINTS.INVOICES.DELETE(invoice._id));
-        toast.success("Invoice deleted");
-        getInvoices();
-      } catch (error) {
-        toast.error(error.response?.data?.message ?? error.message);
-      }
+    setConfirming(false);
+    try {
+      await axios.delete(API_ENDPOINTS.INVOICES.DELETE(invoice._id));
+      toast.success("Invoice deleted");
+      getInvoices();
+    } catch (error) {
+      toast.error(error.response?.data?.message ?? error.message);
     }
+  };
+
+  // The dialog's invoice stays set while the dialog fades out, so it keeps its words
+  const askToDelete = (invoice) => {
+    setToDelete(invoice);
+    setConfirming(true);
   };
 
   const toggleDetail = (id) => setOpen((current) => ({ ...current, [id]: !current[id] }));
@@ -268,7 +266,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                             className={iconButton}
                             aria-label={`Delete invoice ${number}`}
                             title={`Delete invoice ${number}`}
-                            onClick={() => deleteInvoice(invoice)}
+                            onClick={() => askToDelete(invoice)}
                           >
                             <FontAwesomeIcon icon={faTrashCan} />
                           </Button>
@@ -323,6 +321,14 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
           </table>
         </div>
       )}
+      <ConfirmDeleteDialog
+        open={confirming}
+        title={`Delete invoice #${toDelete?.invoiceNumber}?`}
+        body="This can't be undone."
+        confirmLabel="Delete invoice"
+        onConfirm={() => deleteInvoice(toDelete)}
+        onClose={() => setConfirming(false)}
+      />
     </FadeIn>
   );
 };

@@ -1,11 +1,12 @@
 import axios from "axios";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@mui/material";
 import { toast } from "react-toastify";
-import Swal from "sweetalert2";
 import API_ENDPOINTS from "../config/apiConfig";
 import { initialsOf } from "../utils/customers";
 import { formatPhoneNumber } from "../utils/phone";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 // One line of the card's definition list: a label and a value that is cut with an ellipsis when it is long
 const Detail = ({ label, value }) => (
@@ -16,25 +17,17 @@ const Detail = ({ label, value }) => (
 );
 
 const Customer = ({ customer, getCustomers }) => {
-  const deleteCustomer = async (id) => {
-    const result = await Swal.fire({
-      title: `Delete ${customer.companyName}?`,
-      text: "Their invoices stay in the list under \"deleted customers\". This can't be undone.",
-      showCancelButton: true,
-      cancelButtonText: "Cancel",
-      confirmButtonText: "Delete customer",
-      reverseButtons: true,
-      focusCancel: true,
-    });
+  // Whether the delete confirmation is open
+  const [confirming, setConfirming] = useState(false);
 
-    if (result.isConfirmed) {
-      try {
-        await axios.delete(API_ENDPOINTS.CUSTOMERS.DELETE(id));
-        toast.success("Customer deleted");
-        getCustomers();
-      } catch (error) {
-        toast.error(error.response?.data?.message ?? error.message);
-      }
+  const deleteCustomer = async (id) => {
+    setConfirming(false);
+    try {
+      await axios.delete(API_ENDPOINTS.CUSTOMERS.DELETE(id));
+      toast.success("Customer deleted");
+      getCustomers();
+    } catch (error) {
+      toast.error(error.response?.data?.message ?? error.message);
     }
   };
 
@@ -81,12 +74,21 @@ const Customer = ({ customer, getCustomers }) => {
           variant="text"
           color="error"
           size="small"
-          onClick={() => deleteCustomer(customer._id)}
+          onClick={() => setConfirming(true)}
           aria-label={`Delete ${customer.companyName}`}
         >
           Delete
         </Button>
       </div>
+
+      <ConfirmDeleteDialog
+        open={confirming}
+        title={`Delete ${customer.companyName}?`}
+        body="Their invoices stay in the list under &quot;deleted customers&quot;. This can't be undone."
+        confirmLabel="Delete customer"
+        onConfirm={() => deleteCustomer(customer._id)}
+        onClose={() => setConfirming(false)}
+      />
     </article>
   );
 };

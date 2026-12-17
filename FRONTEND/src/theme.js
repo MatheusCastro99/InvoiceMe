@@ -74,6 +74,16 @@ const theme = createTheme({
           },
         },
         {
+          // Danger outlined (the delete dialog's button until it is held or armed): white, a `danger` edge and text
+          props: { variant: "outlined", color: "error" },
+          style: {
+            backgroundColor: "white",
+            borderColor: "var(--color-danger)",
+            color: "var(--color-danger)",
+            "&:hover": { backgroundColor: "var(--color-danger-soft)", borderColor: "var(--color-danger)" },
+          },
+        },
+        {
           // Quiet: no fill, `muted` text, `primary-soft` on hover
           props: { variant: "text", color: "primary" },
           style: {

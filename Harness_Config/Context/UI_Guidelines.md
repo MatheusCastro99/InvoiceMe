@@ -123,7 +123,7 @@ Never glass: cards, tables, forms, dialogs, toasts and the invoice PDF, which ha
 - Buttons:
   - Primary: `primary` fill, white text, `primary-hover` on hover. One primary action per view.
   - Secondary: white, a `line` edge, `ink` text.
-  - Danger: `danger` fill, white text; only in a confirming dialog.
+  - Danger: `danger` fill, white text; only in a confirming dialog. The delete dialog's button starts outlined (white, a `danger` edge and text) and fills as it is held or armed (see "Interaction patterns").
   - Quiet: no fill, `muted` text, `primary-soft` on hover; a quiet delete is `danger` text on `danger-soft` on hover.
   - Small size for table rows and cards (`text-sm`). Disabled is half opacity. A target is at least 24×24px.
 - Fields: the label sits above, in the Label role, or in an outlined field's notch (MUI's `TextField`, as on `/business` and the customer forms). A text field or select has a `field-border` edge on white; its focus is a 2px `primary` outline. A read-only field has a `canvas` fill, still sits on paper with its `field-border` edge against white, and its label or a lock icon says it can't be edited. A money field is right-aligned and `tabular-nums`. State is never by color alone:
@@ -134,7 +134,7 @@ Never glass: cards, tables, forms, dialogs, toasts and the invoice PDF, which ha
 - Empty: an icon, a title, one sentence on what to do next, and one action.
 - Loading: a skeleton in `line` that keeps the shape of what will load; static under reduced motion; announced with `role="status"`.
 - Failed: what happened, what to do, and a "Try again" button.
-- Dialog: on paper, over a scrim (`ink` at 40%). The title names the item; the body states the consequence; Cancel is secondary and the danger button names the action.
+- Dialog: a MUI `Dialog` (`ConfirmDeleteDialog` for deletes) on paper, over a scrim (`ink` at 40%). The title names the item; the body states the consequence; Cancel is secondary, first and focused, and the danger button names the action.
 - Toast: on paper, with a left accent bar in `primary` (success) or `danger` (failure), an icon, and the finished action named.
 
 ## Voice
@@ -264,7 +264,10 @@ Common to all three:
 - Long words: automatic hyphenation is off for words up to 15 characters, and an email is cut after "@", "." or "-", so no false hyphen appears.
 
 ## Interaction patterns
-- Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted. Its look lives in `FRONTEND/src/index.css` (sweetalert2's own variables, set on its container): paper, an `ink` 40% scrim, a secondary Cancel and a `danger` confirm button, and a call passes no colors. A call sets `reverseButtons`, so Cancel comes first in the markup and the tab order, and sets `focusCancel`, so focus starts on Cancel
+- Confirmations: `ConfirmDeleteDialog` (`FRONTEND/src/components/ConfirmDeleteDialog.jsx`), a MUI `Dialog` with `role="alertdialog"`, before a customer or an invoice is deleted (Home's cards, the profile, and both invoice tables). Paper over an `ink` 40% scrim; Cancel is secondary and comes first in the markup and the tab order, with focus on it; Escape, Cancel and the scrim delete nothing. The danger button is outlined until it is used, and deletes on a 1s hold or two presses:
+  - Hold (pointer, Space or Enter): a `danger` fill with white text sweeps across the button over 1s, then the delete runs. Letting go early drains the fill over 250ms and deletes nothing; the hint says "Keep holding to delete. Nothing was deleted."
+  - Press twice: a quick press (under 250ms), or a click that no pointer or key press started (a screen reader's activation), arms the button: it turns solid, reads "Press again to delete" and the hint says "Press again within 4 seconds to delete."; a second press deletes. After 4s it goes back to "Hold to delete, or press twice."
+  - The hint is a polite live region, tied to the button by `aria-describedby`. Under reduced motion the button is solid and one press deletes, with no hint
 - Switch squash: while a MUI switch is pressed its thumb stretches, and eases back when it is released (set once in `FRONTEND/src/theme.js`, so every switch has it). It does nothing under `prefers-reduced-motion`
 - Skeleton fade-in: loaded content fades in over the skeleton that stood in its place (`FadeIn` in `FRONTEND/src/components/ListState.jsx`, with the empty and failed states). Skeletons pulse, and neither the pulse nor the fade runs under `prefers-reduced-motion`
 - Feedback: react-toastify toasts for success and failure
