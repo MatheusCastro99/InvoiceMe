@@ -163,6 +163,26 @@ nav.glass-nav .MuiButtonBase-root.Mui-focusVisible {
   .row-in {
     animation: row-in 220ms ease-out;
   }
+
+  /* A digit reel of RollingFigure rolls from --from to --to (digits of 1.2em), taking --roll-ms */
+  .reel-roll {
+    animation: reel-roll var(--roll-ms) cubic-bezier(0.15, 0.75, 0.25, 1) forwards;
+  }
+}
+
+/* A digit reel at rest shows its digit (--to) */
+.reel-strip {
+  transform: translateY(calc(var(--to) * -1.2em));
+}
+
+@keyframes reel-roll {
+  from {
+    transform: translateY(calc(var(--from) * -1.2em));
+  }
+
+  to {
+    transform: translateY(calc(var(--to) * -1.2em));
+  }
 }
 
 @keyframes row-in {

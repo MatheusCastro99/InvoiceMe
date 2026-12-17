@@ -11,6 +11,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import CustomerInfo from "../components/CustomerInfo";
 import { Field } from "../components/CustomerForm";
+import RollingFigure from "../components/RollingFigure";
 import TableDescription from "../components/TableDescription";
 import API_ENDPOINTS from "../config/apiConfig";
 import { fetchAllCustomers } from "../utils/customers";
@@ -375,11 +376,11 @@ const InvoicePage = () => {
                         </div>
                         <div className="flex justify-between gap-4">
                             <dt className="text-muted">{taxLabel}</dt>
-                            <dd className="tabular-nums text-ink">{shownReady ? formatCents(taxCents) : "—"}</dd>
+                            <dd className="tabular-nums text-ink"><RollingFigure text={shownReady ? formatCents(taxCents) : "—"} /></dd>
                         </div>
                         <div className="mt-2 flex items-baseline justify-between gap-4 border-t-2 border-ink pt-4">
                             <dt className="text-lg font-semibold text-ink">Total</dt>
-                            <dd className="text-3xl font-bold tabular-nums text-ink" aria-live="polite">{shownReady ? formatCents(finalPriceCents) : "—"}</dd>
+                            <dd className="text-3xl font-bold tabular-nums text-ink" aria-live="polite"><RollingFigure text={shownReady ? formatCents(finalPriceCents) : "—"} /></dd>
                         </div>
                     </dl>
                     <p className="mt-4 text-sm text-muted">
