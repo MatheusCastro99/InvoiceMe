@@ -219,7 +219,7 @@ Notes (phase 4.3, #207):
 - Customer not found (a 404, or a 400 for a malformed id): "Customer not found", "This customer may have been deleted. Go back to your customers.", and "Go to customers". Any other failure: "Customer details didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
 
 ### Business (`/business`)
-Purpose: the user's business profile: name, phone, email, address and the payment methods they accept; the invoice PDF prints it
+Purpose: the user's business profile: name, phone, email, address, the payment methods they accept and the layout of their invoice PDF; the invoice PDF prints it
 
 Answers:
 - Who do my invoices say they're from?
@@ -227,6 +227,7 @@ Answers:
 Notes:
 - The title and the navigation link show the saved business name, or "Add your business" with none; the link carries a building icon, and below the `sm` width only the icon shows.
 - Business name and phone are required; the rest is optional, and the PDF leaves out a line whose field is empty. Payment methods are checkboxes from a fixed list.
+- Invoice layout (phase 4.6, #210): a fieldset after the payment methods, legend "Invoice layout", help "Every invoice PDF uses it, including ones you download again.", and three cards in one row, which are one MUI radio group: "Letterhead" ("Your name on top, over a green rule."), "Side column" ("Invoice and customer details in a tinted column.") and "Emerald band" ("Your name in white on a green band."). A card is a drawn thumbnail (inline SVG in the tokens, `aria-hidden`), a radio with the name, and the line; the whole card is the radio's label. A card has a `field-border` edge; the selected one has a `primary` edge, a `primary-soft` fill and the checked radio, so it is never told apart by color alone. The arrow keys move the choice, and keyboard focus is the 2px `ink` ring on the radio. It is saved with the rest of the profile and is the only place the layout is chosen.
 - A new user lands here once after their first sign-in, with a welcome notice and "Skip for now" beside "Save and continue"; both go to Home.
 
 ### Not found (any unknown path)

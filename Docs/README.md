@@ -26,7 +26,7 @@ Current delivery includes:
 - **Sign-in** with Microsoft Entra External ID: every page and every `/api/v2/` request needs a signed-in user
 - **API versioning** with `/api/v2/` routes
 - **Customer CRUD** with validation and duplicate protection
-- **Business profile**: each user saves their business name, contact details and accepted payment methods on the Business screen; the invoice PDF prints them
+- **Business profile**: each user saves their business name, contact details, accepted payment methods and the invoice PDF's layout (Letterhead, Side column or Emerald band) on the Business screen; the invoice PDF prints them
 - **Invoice creation and history** with tax-aware business logic
 - **PDF-ready invoice flow** and frontend invoice views
 - **MongoDB-backed persistence** and health checks for runtime validation
@@ -240,6 +240,7 @@ InvoiceMe/
 │   │   ├── components/ # UI blocks and reusable views
 │   │   ├── pages/      # Page-level screens
 │   │   ├── context/    # The business profile, loaded once after sign-in
+│   │   ├── pdf/        # The invoice PDF and its three layouts
 │   │   ├── config/     # API endpoints and sign-in configuration
 │   │   ├── utils/      # Sign-in session, interceptors and useAuth; customer list paging; phone, date and money checks and display formats; the business profile checks
 │   │   └── App.jsx

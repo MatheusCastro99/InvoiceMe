@@ -53,7 +53,7 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/utils/phone.js: the phone check (the server's pattern, ADR-003) and the `(555) 123-4567` display format
 - src/utils/date.js: the date-of-service check (the server's rule, ADR-003), the `MM/DD/YYYY` display format, the month-and-year key (`YYYY-MM`) and its name ("December 2026"), all read from the `YYYY-MM-DD` string without parsing it into a `Date` (ADR-013)
 - src/utils/money.js: the dollars-to-cents parsers (the server's rules, ADR-003), the display-only line total and the `$1,234.56` display format; amounts are integer cents everywhere else (ADR-012)
-- src/utils/business.js: the business profile's client rules (the server's, ADR-003) and the payment-method list, in the order the screen and the PDF show them
+- src/utils/business.js: the business profile's client rules (the server's, ADR-003) the payment-method list, in the order the screen and the PDF show them, and the invoice layouts (value, name and line) the Business page offers
 - src/utils/customers.js: `fetchAllCustomers`, which walks every page of `GET /api/v2/customers` (100 a page, the server's cap) and returns one array; the home page and the invoice picker use it; `initialsOf`, the avatar's letters on the customer card and the profile; and the customer form's rules (`validateCustomerValues`, `valuesFromCustomer`, `EMPTY_CUSTOMER_VALUES`), which mirror the server's `validateCustomerData` (ADR-003) and share their patterns with `business.js`
 - eslint.config.js: ESLint flat config
 - .env.example: the `VITE_` variables to copy into `.env.local`: the API base URL and the `VITE_ENTRA_*` sign-in settings, with placeholders (ADR-007, ADR-014)
@@ -70,7 +70,7 @@ One file per route.
 - InvoicePage.jsx: `/invoice`, the invoice form: customer, line items, tax
 - PdfPage.jsx: `/pdfPage`, the invoice preview, where it is saved and downloaded as a PDF
 - ProfilePage.jsx: `/profilePage/:id`, one customer and their invoices; the customer (`loading`, `ready`, `notFound` or `error`) and the invoices each keep a status
-- BusinessPage.jsx: `/business`, the business profile form; with a first sign-in it carries the welcome notice and "Skip for now"
+- BusinessPage.jsx: `/business`, the business profile form, with the payment methods and the invoice layout (three cards in a radio group); with a first sign-in it carries the welcome notice and "Skip for now"
 - NotFoundPage.jsx: any path with no route (`*`), outside the guard: "Page not found" and a "Go to home" button
 - SignInPage.jsx: `/signin`, outside the guard: "Sign in" and "Create account" hand off to Microsoft's hosted page by redirect, and it shows the expired-session, failed-sign-in and not-set-up messages
 
@@ -80,6 +80,7 @@ One file per route.
 - Customer.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
 - CustomerInfo.jsx: the invoice form's bill-to summary of the picked customer
 - CustomerForm.jsx: the customer form Create and Edit share: the sections, fields, state-by-state messages and validity (React state, from `validateCustomerValues`); its `Field` is also the invoice form's invoice number and amount field
+- LayoutThumbnail.jsx: the drawn sketch of one PDF layout on the Business page's layout cards (inline SVG in the tokens, `aria-hidden`)
 - ListState.jsx: `EmptyState`, `FailedState` ("Try again") and `FadeIn`, the shared states of a list (UI_Guidelines.md)
 - TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables; `TableInvoice` takes `invoices`, `status`, `onRetry`, `getInvoices`, `customers`, `customersStatus` and `showCustomer` (Home passes it; a profile does not)
 
