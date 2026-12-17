@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, FormControlLabel, InputBase, MenuItem, Select, Switch } from "@mui/material";
+import { Button, Collapse, FormControlLabel, InputBase, MenuItem, Select, Switch, useMediaQuery } from "@mui/material";
 import { toast } from "react-toastify";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronDown, faDownload, faFileInvoice, faMagnifyingGlass, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
@@ -84,6 +84,8 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
   const magnifierRef = useRef(null);
   const clearRef = useRef(null);
   const searchInputId = useId();
+  // Under reduced motion the Details row opens and closes at once
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)", { noSsr: true });
 
   // Opening the search puts the cursor in its field (the field can't take focus until it has stopped being inert)
   useEffect(() => {
@@ -392,7 +394,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                             aria-expanded={expanded}
                             aria-controls={detailId}
                             aria-label={`Details for invoice ${number}`}
-                            endIcon={<FontAwesomeIcon icon={faChevronDown} className={expanded ? "rotate-180" : ""} />}
+                            endIcon={<FontAwesomeIcon icon={faChevronDown} className={`motion-safe:transition-transform motion-safe:duration-200 ${expanded ? "rotate-180" : ""}`} />}
                             onClick={() => toggleDetail(invoice._id)}
                           >
                             Details
@@ -400,36 +402,38 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                         </div>
                       </td>
                     </tr>
-                    {expanded && (
-                      <tr id={detailId} className="bg-primary-soft">
-                        <td colSpan={columnCount(showCustomer)} className="px-4 pb-4 pt-1">
-                          <p className="text-sm font-medium text-muted">Job description</p>
-                          <p className="mt-1 text-base text-ink">{invoice.jobDescription || "No description was saved."}</p>
-                          {lines.length > 0 && (
-                            <table className="mt-3 w-full max-w-3xl text-left text-sm">
-                              <thead>
-                                <tr className="text-muted">
-                                  <th scope="col" className="py-1 pr-4 font-medium">Description</th>
-                                  <th scope="col" className="px-4 py-1 text-right font-medium">Quantity</th>
-                                  <th scope="col" className="px-4 py-1 text-right font-medium">Price</th>
-                                  <th scope="col" className="py-1 pl-4 text-right font-medium">Line total</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {lines.map((line, index) => (
-                                  <tr key={index} className="border-t border-line">
-                                    <td className="py-1 pr-4 text-ink">{line.description}</td>
-                                    <td className="px-4 py-1 text-right tabular-nums text-ink">{line.quantity}</td>
-                                    <td className="px-4 py-1 text-right tabular-nums text-muted">{formatCents(line.unitPriceCents)}</td>
-                                    <td className="py-1 pl-4 text-right tabular-nums text-ink">{formatCents(line.lineTotalCents)}</td>
+                    <tr id={detailId} className="bg-primary-soft">
+                      <td colSpan={columnCount(showCustomer)} className="p-0">
+                        <Collapse in={expanded} timeout={reducedMotion ? 0 : 200} easing="ease-out">
+                          <div inert={!expanded} className="px-4 pb-4 pt-1">
+                            <p className="text-sm font-medium text-muted">Job description</p>
+                            <p className="mt-1 text-base text-ink">{invoice.jobDescription || "No description was saved."}</p>
+                            {lines.length > 0 && (
+                              <table className="mt-3 w-full max-w-3xl text-left text-sm">
+                                <thead>
+                                  <tr className="text-muted">
+                                    <th scope="col" className="py-1 pr-4 font-medium">Description</th>
+                                    <th scope="col" className="px-4 py-1 text-right font-medium">Quantity</th>
+                                    <th scope="col" className="px-4 py-1 text-right font-medium">Price</th>
+                                    <th scope="col" className="py-1 pl-4 text-right font-medium">Line total</th>
                                   </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </td>
-                      </tr>
-                    )}
+                                </thead>
+                                <tbody>
+                                  {lines.map((line, index) => (
+                                    <tr key={index} className="border-t border-line">
+                                      <td className="py-1 pr-4 text-ink">{line.description}</td>
+                                      <td className="px-4 py-1 text-right tabular-nums text-ink">{line.quantity}</td>
+                                      <td className="px-4 py-1 text-right tabular-nums text-muted">{formatCents(line.unitPriceCents)}</td>
+                                      <td className="py-1 pl-4 text-right tabular-nums text-ink">{formatCents(line.lineTotalCents)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </div>
+                        </Collapse>
+                      </td>
+                    </tr>
                   </Fragment>
                 );
               })}
