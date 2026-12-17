@@ -2,16 +2,13 @@ import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, FormControlLabel, MenuItem, Select, Switch } from "@mui/material";
 import { toast } from "react-toastify";
-import { pdf, View, Text } from "@react-pdf/renderer";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronDown, faDownload, faFileInvoice, faTrashCan } from "@fortawesome/free-solid-svg-icons";
-import { saveAs } from "file-saver";
 import Swal from "sweetalert2";
 import axios from "axios";
 import API_ENDPOINTS from "../config/apiConfig";
-import MyDocument from "./PdfDocument";
+import { downloadInvoicePdf } from "../pdf/downloadInvoicePdf";
 import { EmptyState, FadeIn, FailedState } from "./ListState";
-import { tableDataStyle } from "../pdfStyle";
 import { formatDateOfService, formatMonthKey, monthKeyOfService } from "../utils/date";
 import { formatCents } from "../utils/money";
 import { useBusiness } from "../context/useBusiness";
@@ -63,36 +60,20 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
   const [month, setMonth] = useState(ALL_MONTHS);
   // The invoices whose detail row is open, by id
   const [open, setOpen] = useState({});
-  const styles = tableDataStyle;
 
-  const saveInvoice = (invoice) => {
-      // A PDF made while the profile read failed would print without the business details
-      if (businessStatus === "error") {
-        toast.error("Your business details couldn't be loaded. Reload the page and try again.");
-        return;
-      }
+  const saveInvoice = async (invoice) => {
+    // A PDF made while the profile read failed would print without the business details
+    if (businessStatus === "error") {
+      toast.error("Your business details couldn't be loaded. Reload the page and try again.");
+      return;
+    }
 
-      pdf(<MyDocument
-        customerInfo = {invoice.customerInfo}
-        companyName = {invoice.companyName}
-        phoneNumber = {invoice.phoneNumber}
-        companyEmail = {invoice.companyEmail}
-        streetAddress = {invoice.streetAddress}
-        cityAddress = {invoice.cityAddress}
-        stateAddress = {invoice.stateAddress}
-        zipAddress = {invoice.zipAddress}
-        subtotalCents = {invoice.subtotalCents}
-        taxRate = {invoice.taxRate}
-        taxCents = {invoice.taxCents}
-        jobDescription = {invoice.jobDescription}
-        finalPriceCents = {invoice.finalPriceCents}
-        dateOfService = {invoice.dateOfService}
-        invoiceNumber = {invoice.invoiceNumber}
-        business = {business}
-        handleTableData = {handleTableData(invoice.lineItems)}/>)
-        .toBlob()
-        .then((blob) => saveAs(blob, `#${invoice.invoiceNumber} - ${invoice.customerInfo?.companyName || invoice.companyName}`));
-  }
+    try {
+      await downloadInvoicePdf({ invoice, business });
+    } catch {
+      toast.error("The PDF couldn't be made. Try again.");
+    }
+  };
 
   const deleteInvoice = async (invoice) => {
     const result = await Swal.fire({
@@ -133,46 +114,6 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
     if (invoice.customerId) return !list.some((customer) => customer._id === invoice.customerId);
     return !list.some((customer) => customer.companyName === invoice.companyName);
   }
-
-  // A stored invoice from before cents has no lineItems, so it has no table
-  const handleTableData = (lineItems) => {
-    if(!Array.isArray(lineItems) || lineItems.length === 0) return;
-
-      return (
-        <View style={styles.table} id="Table">
-          <View style={styles.tableRow} id="HeaderRow">
-            <View style={styles.tableColHeader} id="ColHeader">
-              <Text style={styles.tableCell}>Description</Text>
-            </View>
-            <View style={styles.tableColHeader} id="ColHeader">
-              <Text style={styles.tableCell}>Quantity</Text>
-            </View>
-            <View style={styles.tableColHeader} id="ColHeader">
-              <Text style={styles.tableCell}>Price</Text>
-            </View>
-            <View style={styles.tableColHeader} id="ColHeader">
-              <Text style={styles.tableCell}>Item Total</Text>
-            </View>
-          </View>
-          {lineItems.map((row, index) => (
-            <View style={styles.tableRow} key={index}>
-              <View style={styles.tableCol}>
-                <Text style={styles.tableCell}>{row.description}</Text>
-              </View>
-              <View style={styles.tableCol}>
-                <Text style={styles.tableCell}>{row.quantity}</Text>
-              </View>
-              <View style={styles.tableCol}>
-                <Text style={styles.tableCell}>{formatCents(row.unitPriceCents)}</Text>
-              </View>
-              <View style={styles.tableCol}>
-                <Text style={styles.tableCell}>{formatCents(row.lineTotalCents)}</Text>
-              </View>
-            </View>
-          ))}
-
-        </View>
-      )}
 
   if (status === "loading") return <InvoiceSkeleton />;
 

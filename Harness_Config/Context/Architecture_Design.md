@@ -55,7 +55,6 @@ React single-page app built with Vite (ES modules), styled with Tailwind.
 - src/utils/money.js: the dollars-to-cents parsers (the server's rules, ADR-003), the display-only line total and the `$1,234.56` display format; amounts are integer cents everywhere else (ADR-012)
 - src/utils/business.js: the business profile's client rules (the server's, ADR-003) and the payment-method list, in the order the screen and the PDF show them
 - src/utils/customers.js: `fetchAllCustomers`, which walks every page of `GET /api/v2/customers` (100 a page, the server's cap) and returns one array; the home page and the invoice picker use it; `initialsOf`, the avatar's letters on the customer card and the profile; and the customer form's rules (`validateCustomerValues`, `valuesFromCustomer`, `EMPTY_CUSTOMER_VALUES`), which mirror the server's `validateCustomerData` (ADR-003) and share their patterns with `business.js`
-- src/pdfStyle.jsx: styles for the PDF invoice
 - eslint.config.js: ESLint flat config
 - .env.example: the `VITE_` variables to copy into `.env.local`: the API base URL and the `VITE_ENTRA_*` sign-in settings, with placeholders (ADR-007, ADR-014)
 
@@ -78,12 +77,20 @@ One file per route.
 ### FRONTEND/src/components/
 - RequireAuth.jsx: the route guard: a signed-out visitor goes to `/signin` (the path they asked for is remembered and used once after sign-in); it holds a page back until the business profile is read, sends a user who has not saved or skipped it to `/business` once per app load, and exports the loading state
 - PageBackdrop.jsx: the decorative molten backdrop at the top of every page (blurred `primary` shapes fading into `canvas`, `aria-hidden`), rendered once by `App.jsx`
-- PdfDocument.jsx: the invoice PDF, rendered in the browser with `@react-pdf/renderer`; its `business` prop is the user's profile (or null), printed in the header and the payment-methods lines
 - Customer.jsx, CustomerProfile.jsx: customer cards and details; the profile's header panel and details card
 - CustomerInfo.jsx: the invoice form's bill-to summary of the picked customer
 - CustomerForm.jsx: the customer form Create and Edit share: the sections, fields, state-by-state messages and validity (React state, from `validateCustomerValues`); its `Field` is also the invoice form's invoice number and amount field
 - ListState.jsx: `EmptyState`, `FailedState` ("Try again") and `FadeIn`, the shared states of a list (UI_Guidelines.md)
 - TableInvoice.jsx, TableDescription.jsx: the invoice and line-item tables; `TableInvoice` takes `invoices`, `status`, `onRetry`, `getInvoices`, `customers`, `customersStatus` and `showCustomer` (Home passes it; a profile does not)
+
+### FRONTEND/src/pdf/
+The invoice PDF, drawn in the browser with `@react-pdf/renderer`, in files of its own (UI_Guidelines.md, "The invoice PDF"). Nothing here calls the API or computes a figure.
+- InvoiceDocument.jsx: the document; it takes `invoice` (a new invoice as the router state carries it, or a stored one) and `business` (the user's profile or null) and draws the layout named by `business.invoiceLayout`; no profile, or an unknown name, is Letterhead
+- layouts/Letterhead.jsx, SideColumn.jsx, EmeraldBand.jsx: the three layouts (`letterhead`, `side-column`, `emerald-band`)
+- parts.jsx: the blocks the layouts share: contact lines, the customer block, the line-item table, the totals, the payment methods and the page line
+- invoiceValues.js: `normalizeInvoice` (the invoice as one plain shape: customer fields from `customerInfo` when it has them, text fields always strings, `lineItems` always a list) and the text helpers (address lines, payment methods in list order, the tax label, `cutLines`)
+- pdfStyles.js: the palette (hex copies of the tokens, which the renderer can't read from CSS), the `StyleSheet` and the hyphenation rule
+- downloadInvoicePdf.jsx: makes the PDF and saves it as `#<n> - <customer>.pdf`; the preview's and the invoice tables' download buttons both call it
 
 ### NODEAPI/
 Express API (CommonJS) over MongoDB with Mongoose.

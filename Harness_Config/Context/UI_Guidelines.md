@@ -236,6 +236,22 @@ Notes:
 - Copy: "Page not found", "There's no page at this address. Check the link, or go to your home page.", and one "Go to home" button, which opens Home (or Sign in when no one is signed in).
 - It is the sign-in card's layout; the API's own "Route not found" answer is separate and never shown here.
 
+## The invoice PDF
+The one thing a business's own customers see. It is made in the browser from the invoice and the user's business profile (`FRONTEND/src/pdf/`), for the preview and for the downloads in the invoice tables.
+
+Layouts: the profile's `invoiceLayout` picks one, on the Business page only, and every PDF uses it, including a PDF of an older invoice downloaded again; no profile, or no saved choice, is Letterhead.
+- Letterhead: the business's name leads, over one `primary` rule; "Invoice #<n>" and the date sit on the right of it.
+- Side column: a tinted (`canvas`) column holds the invoice number, the date, "Bill to" and the payment methods; the business, the work and the money take the rest.
+- Emerald band: the business's name in white on a full-width `primary` band, with the invoice number and the date on its right.
+
+Common to all three:
+- Paper is US Letter, white, with no glass and no logo. Text is the built-in Helvetica: 10pt body, 9pt column headings, the business's name at 20pt (18pt in Side column) and the invoice number at 14pt.
+- The palette is a hex copy of the tokens (`primary`, `ink`, `muted`, `line`, `canvas`, `primary-soft`) in `pdfStyles.js`, because the renderer can't read CSS variables. It reads well in black and white: nothing is told apart by color alone.
+- Wording: "Bill to", "Job description", "Description", "Quantity", "Price", "Item total", "Subtotal", "Tax (<rate>%)" ("Tax" when the invoice has no rate), "Total", "Payment methods accepted" and "Thank you for your business."
+- A line whose field is empty is left out, and so is a block with nothing to show: with no business profile there is no business block and no payment methods; a customer with no address has no address lines. A missing amount is a dash. Nothing prints "undefined".
+- Page breaks: the column headings repeat on each page, a row is never split across pages (except one whose description is over 800 characters, which would otherwise be cut off), and the totals stay together. An invoice of two or more pages prints "Invoice #<n>, page x of y" at the foot of each page; a one-page invoice prints none. Side column repeats the invoice number, the date and the customer's name in its column from page 2.
+- Long words: automatic hyphenation is off for words up to 15 characters, and an email is cut after "@", "." or "-", so no false hyphen appears.
+
 ## Interaction patterns
 - Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted. Its look lives in `FRONTEND/src/index.css` (sweetalert2's own variables, set on its container): paper, an `ink` 40% scrim, a secondary Cancel and a `danger` confirm button, and a call passes no colors. A call sets `reverseButtons`, so Cancel comes first in the markup and the tab order, and sets `focusCancel`, so focus starts on Cancel
 - Switch squash: while a MUI switch is pressed its thumb stretches, and eases back when it is released (set once in `FRONTEND/src/theme.js`, so every switch has it). It does nothing under `prefers-reduced-motion`

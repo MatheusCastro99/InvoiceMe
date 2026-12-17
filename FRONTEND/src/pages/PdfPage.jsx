@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { PDFViewer, pdf, View, Text } from '@react-pdf/renderer';
-import {tableDataStyle} from "../pdfStyle";
-import {saveAs} from "file-saver"
-import MyDocument from "../components/PdfDocument";
+import { PDFViewer } from '@react-pdf/renderer';
+import InvoiceDocument from "../pdf/InvoiceDocument";
+import { downloadInvoicePdf } from "../pdf/downloadInvoicePdf";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { Link } from "react-router-dom";
 import API_ENDPOINTS from "../config/apiConfig";
-import { formatCents } from "../utils/money";
 import { useBusiness } from "../context/useBusiness";
-
-const styles = tableDataStyle;
 
 const PdfPage = () => {
     const location = useLocation();
@@ -20,60 +16,9 @@ const PdfPage = () => {
     const [newCustomer, setNewCustomer] = useState();
     const rawState = location.state || {};
     const customerInfo = rawState.customerInfo;
-    const lineItems = rawState.lineItems;
-    const companyName = rawState.companyName;
-    const companyEmail = rawState.companyEmail;
-    const phoneNumber = rawState.phoneNumber;
-    const streetAddress = rawState.streetAddress;
-    const cityAddress = rawState.cityAddress;
-    const stateAddress = rawState.stateAddress;
-    const zipAddress = rawState.zipAddress;
     // Amounts are integer cents (ADR-012); an invoice stored before cents has none and shows dashes
-    const { subtotalCents, taxRate, taxCents, finalPriceCents } = rawState;
-    const dateOfService = rawState.dateOfService;
-    const invoiceNumber = rawState.invoiceNumber;
-    const jobDescription = rawState.jobDescription;
-    
-    const handleTableData = () => {
-      if(!Array.isArray(lineItems) || lineItems.length === 0) return;
+    const { subtotalCents, finalPriceCents, dateOfService, invoiceNumber, jobDescription, lineItems } = rawState;
 
-        return (
-          <View style={styles.table} id="Table">
-            <View style={styles.tableRow} id="HeaderRow">
-              <View style={styles.tableColHeader} id="ColHeader">
-                <Text style={styles.tableCell}>Description</Text>
-              </View>
-              <View style={styles.tableColHeader} id="ColHeader">
-                <Text style={styles.tableCell}>Quantity</Text>
-              </View>
-              <View style={styles.tableColHeader} id="ColHeader">
-                <Text style={styles.tableCell}>Price</Text>
-              </View>
-              <View style={styles.tableColHeader} id="ColHeader">
-                <Text style={styles.tableCell}>Item Total</Text>
-              </View>
-            </View>
-            {lineItems.map((row, index) => (
-              <View style={styles.tableRow} key={index}>
-                <View style={styles.tableCol}>
-                  <Text style={styles.tableCell}>{row.description}</Text>
-                </View>
-                <View style={styles.tableCol}>
-                  <Text style={styles.tableCell}>{row.quantity}</Text>
-                </View>
-                <View style={styles.tableCol}>
-                  <Text style={styles.tableCell}>{formatCents(row.unitPriceCents)}</Text>
-                </View>
-                <View style={styles.tableCol}>
-                  <Text style={styles.tableCell}>{formatCents(row.lineTotalCents)}</Text>
-                </View>
-              </View>
-            ))}
-            
-          </View>
-        )}
-  
-    
     const isNew = (customerInfo) => {
       if (customerInfo==undefined) {
         setNewCustomer(false)
@@ -113,38 +58,22 @@ const PdfPage = () => {
       }
     }
 
-    const saveFile = () => {
+    const saveFile = async () => {
       // A PDF made while the profile read failed would print without the business details
       if (businessFailed) {
         toast.error("Your business details couldn't be loaded. Reload the page and try again.");
         return;
       }
 
-      pdf(<MyDocument
-        customerInfo = {customerInfo}
-        companyName = {companyName}
-        phoneNumber = {phoneNumber}
-        companyEmail = {companyEmail}
-        streetAddress = {streetAddress}
-        cityAddress = {cityAddress}
-        stateAddress = {stateAddress}
-        zipAddress = {zipAddress}
-        subtotalCents = {subtotalCents}
-        taxRate = {taxRate}
-        taxCents = {taxCents}
-        jobDescription = {jobDescription}
-        finalPriceCents = {finalPriceCents}
-        dateOfService = {dateOfService}
-        invoiceNumber = {invoiceNumber}
-        business = {business}
-        handleTableData = {handleTableData()}/>)
-        .toBlob()
-        .then((blob) => saveAs(blob, `#${invoiceNumber} - ${customerInfo?.companyName || companyName}`));
+      try {
+        await downloadInvoicePdf({ invoice: rawState, business });
+      } catch {
+        toast.error("The PDF couldn't be made. Try again.");
+      }
     }
 
     useEffect(() => {
       isNew(customerInfo);
-      handleTableData();
     // Run once on mount with the invoice passed in via router state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -169,25 +98,8 @@ const PdfPage = () => {
                     Your business details couldn't be loaded. Reload the page and try again.
                 </p>
             ) : (
-                <PDFViewer style={styles.viewer}>
-                    <MyDocument
-                        customerInfo = {customerInfo}
-                        companyName = {companyName}
-                        phoneNumber = {phoneNumber}
-                        companyEmail = {companyEmail}
-                        streetAddress = {streetAddress}
-                        cityAddress = {cityAddress}
-                        stateAddress = {stateAddress}
-                        zipAddress = {zipAddress}
-                        subtotalCents = {subtotalCents}
-                        taxRate = {taxRate}
-                        taxCents = {taxCents}
-                        jobDescription = {jobDescription}
-                        finalPriceCents = {finalPriceCents}
-                        dateOfService = {dateOfService}
-                        invoiceNumber = {invoiceNumber}
-                        business = {business}
-                        handleTableData = {handleTableData()}/>
+                <PDFViewer style={{ width: "100%", height: "880px" }}>
+                    <InvoiceDocument invoice={rawState} business={business} />
                 </PDFViewer>
             )}
         </div>

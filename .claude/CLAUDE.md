@@ -13,7 +13,7 @@ A customer and invoice tracking web application for small businesses: it keeps t
 
 Docs are read when the work needs them, never all up front.
 
-- `FRONTEND/src/pages/` — one file per route; `FRONTEND/src/components/` — tables, cards, the PDF document
+- `FRONTEND/src/pages/` — one file per route; `FRONTEND/src/components/` — tables, cards, forms; `FRONTEND/src/pdf/` — the invoice PDF and its layouts
 - `FRONTEND/src/config/apiConfig.js` — every API URL, as `API_ENDPOINTS`
 - `NODEAPI/app.js` — the Express app, with no side effects (loads without a database); `server.js` connects and listens
 - `NODEAPI/{routes,controllers,models,middlewares,utils}/` — one router and controller per resource under `/api/v2/`; validators, error classes, the tax table and the response messages in `utils/`
