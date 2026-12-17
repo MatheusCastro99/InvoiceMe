@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, TextField } from "@mui/material";
+import { Button, Collapse, TextField, useMediaQuery } from "@mui/material";
 import { parseDollarsToCents, parseQuantity, lineTotalCents, formatCents } from "../utils/money";
 
 const emptyRow = (id) => ({
@@ -38,33 +38,54 @@ const summarize = (rows) => {
     return { lineItems, valid };
 };
 
+// One cell's content, with the cell's padding and its row's top rule inside, so it grows with its row when the row
+// is added (`row.added`) and shrinks and fades out when it is removed (`row.leaving`; the row stays until `onExited`)
+const SlideCell = ({ row, reducedMotion, onExited, className, children }) => (
+    <Collapse appear={Boolean(row.added)} in={!row.leaving} timeout={reducedMotion ? 0 : 220} easing="ease-out" onExited={onExited}>
+        <div className={`border-t border-line ${className} ${row.added ? "row-in" : ""} motion-safe:transition motion-safe:duration-200 ${row.leaving ? "-translate-y-2 opacity-0" : ""}`}>
+            {children}
+        </div>
+    </Collapse>
+);
+
 const TableDescription = (props) => {
     // Rows carried back from the PDF page seed the table; otherwise start with one empty row so it is usable immediately.
     const initialRows = props.initialRows?.length ? props.initialRows.map((row, index) => ({ ...row, id: index + 1 })) : null;
     const [rows, setRows] = useState(() => initialRows ?? [emptyRow(1)]);
     const [rowNum, setRowNum] = useState(() => (initialRows ? initialRows.length : 1) + 1);
     const dataCallBack = props.dataCallBack;
+    // Under reduced motion a row comes and goes at once
+    const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)", { noSsr: true });
+    // The row whose Item field takes focus once it has mounted (a row just added)
+    const [focusId, setFocusId] = useState(null);
+    // A removed row is out of the data at once but stays in `rows`, marked `leaving`, until its slide-out ends
+    const liveRows = rows.filter((row) => !row.leaving);
 
     // Tells the page the valid lines and whether every filled row is valid; the page holds the total while one is not
-    const report = (updatedRows) => dataCallBack(summarize(updatedRows));
+    const report = (updatedRows) => dataCallBack(summarize(updatedRows.filter((row) => !row.leaving)));
 
     const addItemRow = () => {
-        setRows(prevRows => [...prevRows, emptyRow(rowNum)]);
+        setRows(prevRows => [...prevRows, { ...emptyRow(rowNum), added: true }]);
+        setFocusId(rowNum);
         setRowNum(rowNum + 1);
     };
 
     const subItemRow = () => {
-        if (rows.length === 1) return;
+        if (liveRows.length === 1) return;
 
-        const updatedRows = rows.slice(0, -1);
+        const last = liveRows[liveRows.length - 1];
+        const updatedRows = reducedMotion
+            ? rows.filter((row) => row.id !== last.id)
+            : rows.map((row) => (row.id === last.id ? { ...row, leaving: true } : row));
         setRows(updatedRows);
-        setRowNum(rowNum > 1 ? rowNum-1 : 1);
 
         report(updatedRows);
     }
 
-    const handleChange = (rowIndex, field, value) => {
-        const updatedRows = rows.map((row, i) => (i === rowIndex ? { ...row, [field]: value } : row));
+    const dropRow = (id) => setRows((prevRows) => prevRows.filter((row) => row.id !== id));
+
+    const handleChange = (rowId, field, value) => {
+        const updatedRows = rows.map((row) => (row.id === rowId ? { ...row, [field]: value } : row));
         setRows(updatedRows);
         report(updatedRows);
     }
@@ -75,11 +96,17 @@ const TableDescription = (props) => {
             size="small"
             fullWidth
             value={row[field]}
-            onChange={(e) => handleChange(rowIndex, field, e.target.value)}
+            onChange={(e) => handleChange(row.id, field, e.target.value)}
+            onFocus={() => { if (focusId === row.id) setFocusId(null); }}
+            inputRef={field === "description" && focusId === row.id ? (input) => input?.focus() : undefined}
             error={invalid}
             helperText={invalid ? message : undefined}
             slotProps={{ htmlInput: { "aria-label": `${label}, row ${rowIndex + 1}`, className: numeric ? "text-right tabular-nums" : undefined } }}
         />
+    );
+
+    const slide = (row, className, children) => (
+        <SlideCell row={row} reducedMotion={reducedMotion} onExited={() => dropRow(row.id)} className={className}>{children}</SlideCell>
     );
 
     return (
@@ -99,18 +126,18 @@ const TableDescription = (props) => {
                             const filled = !isBlank(row);
                             const parsed = parseRow(row);
                             return (
-                                <tr key={row.id} className="border-t border-line">
-                                    <td className="px-2 py-2 align-top">
-                                        {cell(row, rowIndex, "description", "Item", filled && parsed.description === null, "Enter a description")}
+                                <tr key={row.id} inert={row.leaving ? true : undefined}>
+                                    <td className="p-0 align-top">
+                                        {slide(row, "px-2 py-2", cell(row, rowIndex, "description", "Item", filled && parsed.description === null, "Enter a description"))}
                                     </td>
-                                    <td className="px-2 py-2 align-top">
-                                        {cell(row, rowIndex, "quantity", "Quantity", filled && parsed.quantity === null, "More than 0, up to 2 decimals", true)}
+                                    <td className="p-0 align-top">
+                                        {slide(row, "px-2 py-2", cell(row, rowIndex, "quantity", "Quantity", filled && parsed.quantity === null, "More than 0, up to 2 decimals", true))}
                                     </td>
-                                    <td className="px-2 py-2 align-top">
-                                        {cell(row, rowIndex, "price", "Each price", filled && parsed.unitPriceCents === null, "An amount like 19.99", true)}
+                                    <td className="p-0 align-top">
+                                        {slide(row, "px-2 py-2", cell(row, rowIndex, "price", "Each price", filled && parsed.unitPriceCents === null, "An amount like 19.99", true))}
                                     </td>
-                                    <td className="px-2 pb-2 pt-4 text-right align-top text-base tabular-nums text-ink" aria-live="polite">
-                                        {filled ? formatCents(parsed.lineTotalCents ?? undefined) : ""}
+                                    <td className="p-0 align-top" aria-live="polite">
+                                        {slide(row, "px-2 pb-2 pt-4 text-right text-base tabular-nums text-ink", filled ? formatCents(parsed.lineTotalCents ?? undefined) : "")}
                                     </td>
                                 </tr>
                             )
@@ -120,7 +147,7 @@ const TableDescription = (props) => {
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="outlined" onClick={addItemRow}>Add a line</Button>
-                <Button variant="text" onClick={subItemRow} disabled={rows.length === 1}>Remove last line</Button>
+                <Button variant="text" onClick={subItemRow} disabled={liveRows.length === 1}>Remove last line</Button>
             </div>
         </div> )
 }
