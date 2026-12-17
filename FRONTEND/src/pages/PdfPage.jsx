@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Button } from "@mui/material";
+import { Button, useMediaQuery } from "@mui/material";
 import { faFileInvoice } from "@fortawesome/free-solid-svg-icons";
 import axios from "axios";
 import { toast } from "react-toastify";
@@ -25,6 +25,11 @@ const PreviewPage = () => {
   const [saving, setSaving] = useState(false);
   // Bumped by "Try again": the preview mounts afresh and makes the PDF again
   const [previewKey, setPreviewKey] = useState(0);
+  // The save's success stays on the button for about a second, then it pops and goes: `none`, `celebrating`, `popping`.
+  // Under reduced motion it never starts, and the button goes at once.
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)", { noSsr: true });
+  const [celebration, setCelebration] = useState("none");
+  const celebrating = celebration !== "none";
   const downloadButton = useRef(null);
   // Set on the first click, before the next render, so a double click posts once
   const saveStarted = useRef(false);
@@ -35,10 +40,22 @@ const PreviewPage = () => {
   const unsaved = Boolean(customerInfo) && !saved;
   const shown = normalizeInvoice(invoice);
 
-  // The Save button leaves when the save succeeds: focus goes to the button that is now the page's primary action
   useEffect(() => {
-    if (saved) downloadButton.current?.focus();
-  }, [saved]);
+    if (celebration === "celebrating") {
+      const timer = setTimeout(() => setCelebration("popping"), 1220);
+      return () => clearTimeout(timer);
+    }
+    if (celebration === "popping") {
+      const timer = setTimeout(() => setCelebration("none"), 220);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [celebration]);
+
+  // The Save button leaves once the save has succeeded and its celebration is over: focus goes to the button that is now the page's primary action
+  useEffect(() => {
+    if (saved && !celebrating) downloadButton.current?.focus();
+  }, [saved, celebrating]);
 
   if (!hasInvoice) {
     return (
@@ -82,6 +99,7 @@ const PreviewPage = () => {
       });
       toast.success("Invoice saved");
       setSaved(true);
+      if (!reducedMotion) setCelebration("celebrating");
     } catch (error) {
       saveStarted.current = false;
       toast.error(error.response?.data?.message ?? error.message);
@@ -113,15 +131,31 @@ const PreviewPage = () => {
           {caption && <p className="mt-1 break-words text-base text-muted">{caption}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {unsaved && (
-            <Button variant="contained" onClick={saveInvoice} disabled={saving}>
-              Save invoice
+          {(unsaved || celebrating) && (
+            <Button
+              variant="contained"
+              onClick={celebrating ? undefined : saveInvoice}
+              disabled={saving}
+              aria-label={celebrating ? "Invoice saved" : undefined}
+              aria-disabled={celebrating ? true : undefined}
+              className={`motion-safe:transition-[max-width] motion-safe:duration-200 ${celebrating ? "h-9 max-w-9 min-w-0! cursor-default rounded-full px-0!" : "max-w-32"} ${celebration === "popping" ? "save-pop" : ""}`}
+            >
+              {/* The label stays in the flow, hidden, so the button narrows to a circle without measuring it */}
+              <span className={celebrating ? "invisible" : undefined}>{saving ? "Saving…" : "Save invoice"}</span>
+              {celebrating && (
+                <>
+                  <span aria-hidden="true" className="save-ring pointer-events-none absolute -inset-1.25 rounded-full border-2 border-primary" />
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="absolute inset-0 m-auto size-5" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path className="save-check" d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </>
+              )}
             </Button>
           )}
           <Button variant="outlined" component={Link} to="/invoice" state={invoice}>
             Edit invoice
           </Button>
-          <Button ref={downloadButton} variant={unsaved ? "outlined" : "contained"} onClick={downloadPdf}>
+          <Button ref={downloadButton} variant={unsaved || celebrating ? "outlined" : "contained"} onClick={downloadPdf}>
             Download PDF
           </Button>
         </div>
