@@ -1,4 +1,5 @@
-import { usePDF } from "@react-pdf/renderer";
+import { useEffect, useState } from "react";
+import { pdf } from "@react-pdf/renderer";
 import InvoiceDocument from "../pdf/InvoiceDocument";
 import { FadeIn, FailedState } from "./ListState";
 
@@ -38,16 +39,42 @@ const PreviewSkeleton = () => (
 );
 
 /**
- * The PDF as the browser shows it, in an iframe of its own. The document is made once, when this mounts
- * (`usePDF` renders again only when asked), so a parent that renders again, such as the preview page after
- * a save, doesn't make the PDF again. While it is made there is a skeleton, and a PDF that can't be made
- * shows the failed state: "Try again" is the caller's, which mounts this afresh. `invoice` and `business`
- * are the ones `InvoiceDocument` takes.
+ * The PDF as the browser shows it, in an iframe of its own. The document is made once for an `invoice` and
+ * `business` (the ones `InvoiceDocument` takes), so a parent that renders again, such as the preview page
+ * after a save, doesn't make the PDF again. It is made with `pdf()`, as a download is, and not with the
+ * library's `usePDF`, which makes its PDF again whenever any other one is made, a download included. While
+ * it is made there is a skeleton, and a PDF that can't be made shows the failed state: "Try again" is the
+ * caller's, which mounts this afresh.
  */
 const InvoicePreview = ({ invoice, business, number, onRetry }) => {
-  const [{ url, loading, error }] = usePDF({ document: <InvoiceDocument invoice={invoice} business={business} /> });
+  const [url, setUrl] = useState(null);
+  const [failed, setFailed] = useState(false);
 
-  if (error) {
+  useEffect(() => {
+    let current = true;
+    let objectUrl = null;
+
+    const makePdf = async () => {
+      try {
+        const blob = await pdf(<InvoiceDocument invoice={invoice} business={business} />).toBlob();
+        if (!current) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      } catch (error) {
+        if (!current) return;
+        console.error(error);
+        setFailed(true);
+      }
+    };
+    makePdf();
+
+    return () => {
+      current = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [invoice, business]);
+
+  if (failed) {
     return (
       <FailedState title="The preview didn't load" onRetry={onRetry}>
         The PDF couldn't be made from this invoice. Try again, or edit the invoice.
@@ -55,7 +82,7 @@ const InvoicePreview = ({ invoice, business, number, onRetry }) => {
     );
   }
 
-  if (loading || !url) return <PreviewSkeleton />;
+  if (!url) return <PreviewSkeleton />;
 
   return (
     <FadeIn>

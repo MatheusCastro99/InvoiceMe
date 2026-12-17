@@ -13,11 +13,11 @@ import { normalizeInvoice } from "../pdf/invoiceValues";
 import { formatDateOfService } from "../utils/date";
 
 /**
- * `/pdfPage`: the invoice's preview, with its actions. The invoice arrives in the router state: a new one from
- * the invoice form (it carries `customerInfo`, and can be saved), or a stored one from an invoice table.
- * "Unsaved" is derived from that state and from whether a save has succeeded here.
+ * The invoice's preview, with its actions. The invoice arrives in the router state: a new one from the invoice
+ * form (it carries `customerInfo`, and can be saved), or a stored one from an invoice table. "Unsaved" is
+ * derived from that state and from whether a save has succeeded here.
  */
-const PdfPage = () => {
+const PreviewPage = () => {
   const location = useLocation();
   const { profile: business, status: businessStatus } = useBusiness();
   const businessFailed = businessStatus === "error";
@@ -97,7 +97,8 @@ const PdfPage = () => {
     }
     try {
       await downloadInvoicePdf({ invoice, business });
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error("The PDF couldn't be made. Try again.");
     }
   };
@@ -146,5 +147,11 @@ const PdfPage = () => {
     </main>
   );
 };
+
+/**
+ * `/pdfPage`. The key is the history entry's, so a jump between two previews in the browser's history mounts
+ * the page afresh: one invoice's PDF and saved state never show under another's title.
+ */
+const PdfPage = () => <PreviewPage key={useLocation().key} />;
 
 export default PdfPage;

@@ -70,7 +70,8 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
 
     try {
       await downloadInvoicePdf({ invoice, business });
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error("The PDF couldn't be made. Try again.");
     }
   };
