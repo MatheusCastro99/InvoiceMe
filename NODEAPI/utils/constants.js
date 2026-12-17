@@ -69,6 +69,9 @@ const PAYMENT_METHODS = [
   "PayPal",
 ];
 
+// The layouts an invoice PDF can use, the default first (v2.6). The business profile stores one; the frontend mirrors the list.
+const INVOICE_LAYOUTS = ["letterhead", "side-column", "emerald-band"];
+
 // API Response Messages
 const RESPONSE_MESSAGES = {
   // Success Messages
@@ -87,6 +90,7 @@ const RESPONSE_MESSAGES = {
   CUSTOMER_ID_INVALID: "A valid customer id is required",
   INVALID_DATE_OF_SERVICE: "Date of service must be a real date in YYYY-MM-DD format",
   INVOICE_NUMBER_REQUIRED: "Invoice number is required",
+  INVOICE_LAYOUT_INVALID: "Invalid invoice layout",
   STATE_REQUIRED: "State is required",
   STATE_INVALID: "State must be a valid state code",
   STATE_PARAMETER_REQUIRED: "State parameter is required",
@@ -118,6 +122,7 @@ const PAGINATION = {
 module.exports = {
   STATE_TAX_RATES,
   PAYMENT_METHODS,
+  INVOICE_LAYOUTS,
   RESPONSE_MESSAGES,
   PAGINATION,
 };

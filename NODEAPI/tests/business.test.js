@@ -8,7 +8,7 @@ const plainRequest = require("supertest");
 const app = require("../app");
 const BusinessModel = require("../models/businessModel");
 const UserModel = require("../models/userModel");
-const { RESPONSE_MESSAGES, PAYMENT_METHODS } = require("../utils/constants");
+const { RESPONSE_MESSAGES, PAYMENT_METHODS, INVOICE_LAYOUTS } = require("../utils/constants");
 const { validateBusinessData } = require("../utils/validators");
 const { testUserId } = require("./setup/testUser");
 const { signTestToken } = require("./setup/tokenHelper");
@@ -125,6 +125,47 @@ describe("PUT /api/v2/business", () => {
     expect(res.body.data.profile.paymentMethods).toEqual(PAYMENT_METHODS);
   });
 
+  describe("the invoice layout (v2.6)", () => {
+    it.each(INVOICE_LAYOUTS)("saves %s and reads it back", async (layout) => {
+      const put = await request(app).put("/api/v2/business").send(validBusiness({ invoiceLayout: layout }));
+      const get = await request(app).get("/api/v2/business");
+
+      expect(put.status).toBe(200);
+      expect(put.body.data.profile.invoiceLayout).toBe(layout);
+      expect(get.body.data.profile.invoiceLayout).toBe(layout);
+    });
+
+    it("is letterhead when left out", async () => {
+      const res = await request(app).put("/api/v2/business").send(validBusiness());
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.profile.invoiceLayout).toBe("letterhead");
+    });
+
+    it("goes back to letterhead when a replacing save leaves it out", async () => {
+      await request(app).put("/api/v2/business").send(validBusiness({ invoiceLayout: "emerald-band" }));
+      const res = await request(app).put("/api/v2/business").send(validBusiness());
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.profile.invoiceLayout).toBe("letterhead");
+    });
+
+    it("reads as letterhead for a profile stored without the field", async () => {
+      const ownerId = await testUserId();
+      await BusinessModel.collection.insertOne({
+        ownerId,
+        businessName: "Old Profile",
+        phoneNumber: "5551234567",
+        paymentMethods: [],
+      });
+      const res = await request(app).get("/api/v2/business");
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.profile.businessName).toBe("Old Profile");
+      expect(res.body.data.profile.invoiceLayout).toBe("letterhead");
+    });
+  });
+
   it("ignores an ownerId in the body", async () => {
     const ownerId = await testUserId();
     const otherId = new mongoose.Types.ObjectId().toString();
@@ -160,6 +201,10 @@ describe("PUT /api/v2/business", () => {
       ["payment methods that are not a list", { paymentMethods: "Cash" }],
       ["payment methods that are null", { paymentMethods: null }],
       ["an address field that is not text", { streetAddress: { a: 1 } }],
+      ["an unknown invoice layout", { invoiceLayout: "classic" }],
+      ["an empty invoice layout", { invoiceLayout: "" }],
+      ["an invoice layout that is null", { invoiceLayout: null }],
+      ["an invoice layout that is not text", { invoiceLayout: ["letterhead"] }],
     ];
 
     it.each(cases)("%s", async (_name, overrides) => {
@@ -168,6 +213,12 @@ describe("PUT /api/v2/business", () => {
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
       expect(await BusinessModel.countDocuments({})).toBe(0);
+    });
+
+    it("answers the invoice layout message for an unknown layout", async () => {
+      const res = await request(app).put("/api/v2/business").send(validBusiness({ invoiceLayout: "classic" }));
+
+      expect(res.body.errors).toEqual([RESPONSE_MESSAGES.INVOICE_LAYOUT_INVALID]);
     });
   });
 
@@ -286,6 +337,17 @@ describe("two users (ADR-015)", () => {
     expect(mine.businessName).toBe("Ace Plumbing & Heating");
   });
 
+  it("a second user's layout choice does not change the first user's", async () => {
+    await request(app).put("/api/v2/business").send(validBusiness({ invoiceLayout: "side-column" }));
+    await asSecondUser("put", "/api/v2/business", validBusiness({ invoiceLayout: "emerald-band" }));
+
+    const mine = await request(app).get("/api/v2/business");
+    const theirs = await asSecondUser("get", "/api/v2/business");
+
+    expect(mine.body.data.profile.invoiceLayout).toBe("side-column");
+    expect(theirs.body.data.profile.invoiceLayout).toBe("emerald-band");
+  });
+
   it("the database refuses a second profile for one user", async () => {
     const ownerId = await testUserId();
 
@@ -305,6 +367,20 @@ describe("validateBusinessData", () => {
     const data = validBusiness({ email: "", streetAddress: "", cityAddress: "", stateAddress: "", zipAddress: "", paymentMethods: [] });
 
     expect(validateBusinessData(data).isValid).toBe(true);
+  });
+
+  it("accepts each invoice layout, and none", () => {
+    for (const invoiceLayout of INVOICE_LAYOUTS) {
+      expect(validateBusinessData(validBusiness({ invoiceLayout })).isValid).toBe(true);
+    }
+    expect(validateBusinessData(validBusiness({ invoiceLayout: undefined })).isValid).toBe(true);
+  });
+
+  it("refuses a layout outside the list", () => {
+    const { isValid, errors } = validateBusinessData(validBusiness({ invoiceLayout: "classic" }));
+
+    expect(isValid).toBe(false);
+    expect(errors).toEqual([RESPONSE_MESSAGES.INVOICE_LAYOUT_INVALID]);
   });
 
   it("reports each error", () => {

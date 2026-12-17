@@ -1,6 +1,6 @@
 # InvoiceMe API Documentation
 
-## API Version: v2.51
+## API Version: v2.6
 
 ### Base URL
 
@@ -398,7 +398,7 @@ The server computes every figure. With the lines above in IL (6.25%), the answer
 
 ## Business Profile Endpoints
 
-Each user has one business profile (v2.4, ADR-015): the details the invoice PDF prints at the top, and the payment methods it lists. A request reads and changes only the signed-in user's own profile; an `ownerId` in a body is ignored. The answers carry the stored `ownerId`.
+Each user has one business profile (v2.4, ADR-015): the details the invoice PDF prints at the top, the payment methods it lists, and the layout of the PDF (v2.6). A request reads and changes only the signed-in user's own profile; an `ownerId` in a body is ignored. The answers carry the stored `ownerId`.
 
 Every answer has the same `data` shape:
 
@@ -417,7 +417,8 @@ Every answer has the same `data` shape:
       "cityAddress": "Austin",
       "stateAddress": "TX",
       "zipAddress": "78702",
-      "paymentMethods": ["Cash", "Zelle"]
+      "paymentMethods": ["Cash", "Zelle"],
+      "invoiceLayout": "letterhead"
     },
     "showWelcome": false
   }
@@ -451,7 +452,8 @@ Creates the user's profile, or replaces the one they have, and sets the user's f
   "cityAddress": "Austin",
   "stateAddress": "TX",
   "zipAddress": "78702",
-  "paymentMethods": ["Cash", "Zelle"]
+  "paymentMethods": ["Cash", "Zelle"],
+  "invoiceLayout": "letterhead"
 }
 ```
 
@@ -464,6 +466,8 @@ Creates the user's profile, or replaces the one they have, and sets the user's f
 - `stateAddress` (optional): 2 capital letters
 - `zipAddress` (optional): Valid 5 or 9-digit zip code
 - `paymentMethods` (optional): A list of distinct labels from the fixed list below; a missing list is the empty one. Any other value, an unknown label or a repeated one answers 400 `Invalid payment methods`
+
+- `invoiceLayout` (optional): `letterhead`, `side-column` or `emerald-band`. It is the layout every invoice PDF uses, including a PDF of an invoice saved earlier, because the profile is read when the PDF is made. Left out, it is stored as `letterhead`, the default, also when the save replaces a profile that had another choice. A profile saved before v2.6 answers `letterhead`. Any other value, `null`, an empty string or a list answers 400 `Invalid invoice layout`
 
 The payment methods, in the order the screen and the PDF show them: `Cash`, `Check`, `Credit card`, `Debit card`, `Bank transfer`, `Zelle`, `Venmo`, `PayPal`.
 
@@ -609,6 +613,7 @@ All amounts are integer cents (ADR-012). `taxRate` is a percentage.
 | Invoice not found                                | Invoice ID doesn't exist, or the invoice is another user's | Verify the invoice ID       |
 | Business name is required; Phone number is required | A required business field is empty | Send `businessName` and `phoneNumber` |
 | Invalid payment methods                          | `paymentMethods` is not a list of distinct labels from the fixed list | Send labels from the list in "Business Profile Endpoints" |
+| Invalid invoice layout                           | `invoiceLayout` is not `letterhead`, `side-column` or `emerald-band` | Send one of the three, or leave it out |
 | Invalid id format                                | The id in the URL, or the `customerId` query parameter, is not a valid id | Use the id the API returned |
 | A valid customer id is required                  | `customerId` is missing from the invoice, or is not an id | Send the `_id` of one of your customers |
 | Invalid request data                             | A value could not be stored as sent         | Check the field types and formats          |
@@ -685,7 +690,11 @@ console.log(data.data.taxRate); // 7.25
 
 The full history is in [`VersionLog.md`](./VersionLog.md).
 
-### v2.51 (Current)
+### v2.6 (Current)
+
+- `PUT /business` and `GET /business` carry `invoiceLayout` (`letterhead`, `side-column` or `emerald-band`): the layout of every invoice PDF. Left out it is `letterhead`; an unknown value answers 400 `Invalid invoice layout`. A profile saved before this version answers `letterhead`, with no migration (#210).
+
+### v2.51
 
 - A request with no body is treated as an empty one: the six body routes answer 400 with the same messages as `{}`, not 500 (#153).
 - `PUT /customers/:id` answers 404 `Customer not found` when the customer is deleted between the read and the update (it answered 200 with `data: null`) (#153).

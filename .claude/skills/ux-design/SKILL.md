@@ -10,7 +10,7 @@ This skill adds a UX lens on top of the session context. It produces a **recomme
 ## 1. Load context
 
 - `Harness_Config/Context/UI_Guidelines.md` is **the authority**: identity, principles, palette, typography, screen purposes. Don't restate it; apply it.
-- Styles: Tailwind utility classes in the JSX, with Tailwind v4's default theme (there is no `tailwind.config`), the six color tokens in the `@theme` block of `FRONTEND/src/index.css` (the surface tokens `canvas`, `glass`, `glass-dark`, `glass-edge`, `line`, `field-border`, `danger-soft` and the `shadow-card` shadow are there too), the MUI theme in `FRONTEND/src/theme.js` (its palette points at those CSS variables), and the few custom classes in `index.css`, including the `paper` and `glass-panel` utilities. The PDF has its own styles in `FRONTEND/src/pdfStyle.jsx`.
+- Styles: Tailwind utility classes in the JSX, with Tailwind v4's default theme (there is no `tailwind.config`), the six color tokens in the `@theme` block of `FRONTEND/src/index.css` (the surface tokens `canvas`, `glass`, `glass-dark`, `glass-edge`, `line`, `field-border`, `danger-soft` and the `shadow-card` shadow are there too), the MUI theme in `FRONTEND/src/theme.js` (its palette points at those CSS variables), and the few custom classes in `index.css`, including the `paper` and `glass-panel` utilities. The invoice PDF's palette and styles are in `FRONTEND/src/pdf/pdfStyles.js`, as hex copies of the tokens, because the PDF renderer can't read CSS variables.
 - The source of the screen or component being changed, in `FRONTEND/src/pages/` and `FRONTEND/src/components/`.
 
 This lens works from the source. Base findings on it and say what the owner should look at on screen; the builder's UI check (section 4) is where the running app is seen.
@@ -23,7 +23,7 @@ This lens works from the source. Base findings on it and say what the owner shou
 
 **Design system.**
 - Use the existing styles and tokens. A hardcoded color or size in **new or changed** interface code is a finding.
-- Known existing debt; don't report it as a regression: the custom colors in `FRONTEND/src/index.css` and the colors in `pdfStyle.jsx`.
+- Known existing debt; don't report it as a regression: the custom colors in `FRONTEND/src/index.css`.
 - A new color uses a token (`primary`, `primary-hover`, `primary-soft`, `ink`, `muted`, `danger`, or a surface token: `canvas`, `glass`, `glass-dark`, `glass-edge`, `line`, `field-border`, `danger-soft`) or `white` (paper, and text on `primary`, `primary-hover`, `danger` and dark glass), and a new size uses a Tailwind default class. Anything else is raised with the owner before it is added.
 - Paper (`white`, `line` border, `rounded-xl`, `shadow-card`) holds anything read or typed into. Glass is only the navigation bar and the page header panels; a finding if it is on a card, table, form, dialog, toast or the PDF, or if `primary` text sits on it.
 - Prefer reusing an existing layout pattern over a one-off.

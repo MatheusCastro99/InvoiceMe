@@ -1,7 +1,7 @@
 /**
  * Business profile rules
  * The client's checks follow the server's validateBusinessData in NODEAPI/utils/validators.js (ADR-003):
- * the same patterns, the same required and optional fields, the same payment-method list. A value is
+ * the same patterns, the same required and optional fields, the same payment-method list and invoice layouts. A value is
  * checked as typed (not trimmed), because the server checks it as sent. Keep the two in step.
  */
 
@@ -18,6 +18,15 @@ export const PAYMENT_METHODS = [
   "Venmo",
   "PayPal",
 ];
+
+// NODEAPI/utils/constants.js (INVOICE_LAYOUTS): the PDF layouts, the default first, with the name and line the Business page shows
+export const INVOICE_LAYOUTS = [
+  { value: "letterhead", name: "Letterhead", line: "Your name on top, over a green rule." },
+  { value: "side-column", name: "Side column", line: "Invoice and customer details in a tinted column." },
+  { value: "emerald-band", name: "Emerald band", line: "Your name in white on a green band." },
+];
+
+const DEFAULT_INVOICE_LAYOUT = INVOICE_LAYOUTS[0].value;
 
 // NODEAPI/utils/validators.js (VALIDATION_PATTERNS); customers.js shares them, as the customer rules are the same
 export const NAME_PATTERN = /^[a-zA-Z0-9\s\-&.,()]+$/;
@@ -37,6 +46,7 @@ export const EMPTY_BUSINESS_VALUES = {
   stateAddress: "",
   zipAddress: "",
   paymentMethods: [],
+  invoiceLayout: DEFAULT_INVOICE_LAYOUT,
 };
 
 // The form's values for a saved profile (or for none): the phone is shown formatted
@@ -51,11 +61,12 @@ export const valuesFromProfile = (profile) =>
         stateAddress: profile.stateAddress ?? "",
         zipAddress: profile.zipAddress ?? "",
         paymentMethods: Array.isArray(profile.paymentMethods) ? profile.paymentMethods : [],
+        invoiceLayout: INVOICE_LAYOUTS.some((layout) => layout.value === profile.invoiceLayout) ? profile.invoiceLayout : DEFAULT_INVOICE_LAYOUT,
       }
     : EMPTY_BUSINESS_VALUES;
 
 // A message for each field the server would refuse; an empty object means the server accepts the values.
-// Street, city and the payment methods have no rule the form can break: the methods are ticked from the list.
+// Street, city, the payment methods and the invoice layout have no rule the form can break: they are picked from lists.
 export const validateBusinessValues = (values) => {
   const errors = {};
   const { businessName, phoneNumber, email, stateAddress, zipAddress } = values;

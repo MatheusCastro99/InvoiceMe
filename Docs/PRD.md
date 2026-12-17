@@ -40,7 +40,7 @@ The structure and the key files are in [Architecture Design](../Harness_Config/C
 
 ### Your business and your data
 - Each signed-in user sees and changes only their own customers, invoices and business profile
-- Business profile: business name, phone, email, address and payment methods. It is offered after the first sign-in (it can be skipped) and printed on the invoice PDF
+- Business profile: business name, phone, email, address, payment methods and the invoice PDF's layout (Letterhead, Side column or Emerald band). It is offered after the first sign-in (it can be skipped) and printed on the invoice PDF
 
 ## Not built
 

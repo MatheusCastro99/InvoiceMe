@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, Checkbox, FormControlLabel, TextField } from "@mui/material";
+import { Button, Checkbox, FormControlLabel, Radio, RadioGroup, TextField } from "@mui/material";
 import { toast } from "react-toastify";
 import { useBusiness } from "../context/useBusiness";
+import LayoutThumbnail from "../components/LayoutThumbnail";
 import {
+  INVOICE_LAYOUTS,
   PAYMENT_METHODS,
   STATE_HINT,
   ZIP_HINT,
@@ -201,6 +203,38 @@ const BusinessPage = () => {
                 />
               ))}
             </div>
+          </fieldset>
+
+          <fieldset className="m-0 border-0 p-0">
+            <legend id="invoice-layout-legend" className="p-0 text-lg font-semibold text-ink">Invoice layout</legend>
+            <p id="invoice-layout-help" className="mb-3 text-sm text-muted">Every invoice PDF uses it, including ones you download again.</p>
+            <RadioGroup
+              name="invoiceLayout"
+              value={values.invoiceLayout}
+              onChange={(event) => setValues((current) => ({ ...current, invoiceLayout: event.target.value }))}
+              aria-labelledby="invoice-layout-legend"
+              aria-describedby="invoice-layout-help"
+              className="grid grid-cols-3 gap-3"
+            >
+              {INVOICE_LAYOUTS.map((layout) => {
+                const selected = values.invoiceLayout === layout.value;
+                return (
+                  <label
+                    key={layout.value}
+                    className={`flex cursor-pointer flex-col gap-3 rounded-lg border p-3 ${
+                      selected ? "border-primary bg-primary-soft ring-1 ring-primary" : "border-field-border bg-white hover:bg-primary-soft"
+                    }`}
+                  >
+                    <LayoutThumbnail layout={layout.value} />
+                    <span className="flex items-center gap-1">
+                      <Radio value={layout.value} size="small" className="p-1!" />
+                      <span className="text-base font-medium text-ink">{layout.name}</span>
+                    </span>
+                    <span className="text-sm text-muted">{layout.line}</span>
+                  </label>
+                );
+              })}
+            </RadioGroup>
           </fieldset>
 
           <div className="flex flex-wrap items-center justify-end gap-4">

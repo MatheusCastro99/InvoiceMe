@@ -199,13 +199,23 @@ Notes (phase 4.5, #209):
 - Layout: a header panel ("Generate invoice", "Pick the customer, the date of service and the line items. The tax follows the customer's state.", and a secondary "Cancel" to Home). Under it, one paper card with three always-open sections divided by `line` ("Customer", "Job", "Line items"), and the totals panel on its own paper: sticky beside the card at `lg`, stacked below it under `lg`. The one primary action, "Generate PDF", sits in the totals panel.
 - Customer: a searchable MUI `Autocomplete` labelled "Company" (type part of the name; arrow keys and Enter pick). Clearing it drops the customer, the rate and the totals. Once a customer is picked, the bill-to summary shows the company (bold), contact, phone, email and the full address, and a quiet "Edit customer" link goes to that customer's edit page.
 - Job: "Date of service" (an `MM/DD/YYYY` picker whose edge is `field-border`, like the other fields; "Enter a real date as MM/DD/YYYY") and "Invoice number".
-- Invoice number: shown on the field, never as a toast. Blank ("Enter an invoice number") and a number already used ("Invoice #<n> already exists. Use another number.") are errors: a `danger` edge, an icon, `aria-invalid` and the message tied by `aria-describedby`. A gap ("This skips numbers after #<newest>. You can still use it.") or a lower number ("This is lower than the last invoice, #<newest>. You can still use it.") is a quiet warning line with an icon, with no `aria-invalid`: the number stays usable. A number that passes shows a `primary` edge, a check icon and "Looks good". When an invoice exists and no error is shown, "Last invoice #<newest>" sits under the field (the newest invoice created, not the highest number). The field block keeps one height whatever the state: the message line always keeps two lines' height, which fits the longest message wrapped in the two-column layout, and when an invoice exists the hint line is always rendered, hidden during an error. Nothing below it moves. Nothing is prefilled. The number the form was opened with from "Edit Invoice" is never flagged.
+- Invoice number: shown on the field, never as a toast. Blank ("Enter an invoice number") and a number already used ("Invoice #<n> already exists. Use another number.") are errors: a `danger` edge, an icon, `aria-invalid` and the message tied by `aria-describedby`. A gap ("This skips numbers after #<newest>. You can still use it.") or a lower number ("This is lower than the last invoice, #<newest>. You can still use it.") is a quiet warning line with an icon, with no `aria-invalid`: the number stays usable. A number that passes shows a `primary` edge, a check icon and "Looks good". When an invoice exists and no error is shown, "Last invoice #<newest>" sits under the field (the newest invoice created, not the highest number). The field block keeps one height whatever the state: the message line always keeps two lines' height, which fits the longest message wrapped in the two-column layout, and when an invoice exists the hint line is always rendered, hidden during an error. Nothing below it moves. Nothing is prefilled. The number the form was opened with from "Edit invoice" is never flagged.
 - Line items: an exclusive toggle, "Line items" | "One description", whose colors are the `MuiToggleButton` override in `theme.js` and whose selected segment carries a check icon (choosing the selected one changes nothing; the table keeps its rows while hidden). The table has the headers "Item", "Qty / hrs", "Each" and "Line total", rows divided by `line`, right-aligned `tabular-nums` figures, and "Add a line" and "Remove last line" (disabled at one row; it removes only the last). "One description" shows "Job description" and an "Amount" field ("Enter an amount like 19.99"); $0 is accepted, empty is refused.
 - Totals panel: "Totals", "Subtotal", "Tax, <ST> at <rate>%" ("Tax" until a rate arrives), and "Total" in `text-3xl font-bold` under a 2px `ink` rule, with "—" until the server's figures arrive, and the note "The tax and the total are worked out by the server from the customer's state."
 - A Generate PDF with a problem posts nothing: the toast is "Check the date, the invoice number and the amounts" (or "Pick a company to get the tax and total" or "The total isn't ready yet"), and every field shows its state, as on the customer form; a table with no valid line says "Add a line with an item, a quantity and a price".
 
 ### Invoice preview (`/pdfPage`)
 Purpose: check the invoice, save it, and download it as a PDF, or go back to change it
+
+Answers:
+- Does this invoice look right before I save it or send it?
+
+Notes (phase 4.6, #210):
+- Header panel: the title "Invoice #<n>", a caption "<customer>, <MM/DD/YYYY>", and the actions as MUI buttons that wrap and never stretch. For an unsaved invoice (the router state carries the customer, and no save has succeeded) "Save invoice" is the primary action, and "Edit invoice" and "Download PDF" are secondary. Once the invoice is stored, whether it was opened from a list or has just been saved, "Save invoice" isn't rendered and "Download PDF" is primary. "Save invoice" is disabled while its request runs, and when it leaves after a save, keyboard focus moves to "Download PDF".
+- Toasts: "Invoice saved"; for a missing detail "Some of the invoice's details are missing. Edit the invoice and try again."; an answer from the API is shown as it is; "The PDF couldn't be made. Try again." when a download fails.
+- Preview: on one paper card, full width and 880px high, in an iframe titled "Preview of invoice #<n>". While the PDF is made, a skeleton of one page in `line` (`role="status"`, "Loading the invoice preview", pulsing only when motion is allowed) stands in, and the PDF fades in over it. Saving does not make the PDF again.
+- Failed: "The preview didn't load", "The PDF couldn't be made from this invoice. Try again, or edit the invoice.", and "Try again", which makes the PDF again. When the business profile couldn't be read, the paper card shows "Your business details couldn't be loaded. Reload the page and try again." (`role="alert"`) in place of the preview, and no PDF is made.
+- No invoice (the page was reached with nothing in its router state, such as after an expired session): only a paper card with the empty state: "No invoice to preview", "Open an invoice from your list, or generate a new one.", and "Generate invoice", which opens `/invoice`.
 
 ### Customer profile (`/profilePage/:id`)
 Purpose: one customer's details and their invoices
@@ -219,7 +229,7 @@ Notes (phase 4.3, #207):
 - Customer not found (a 404, or a 400 for a malformed id): "Customer not found", "This customer may have been deleted. Go back to your customers.", and "Go to customers". Any other failure: "Customer details didn't load", "The server didn't answer. Check that it's running, then try again.", and "Try again".
 
 ### Business (`/business`)
-Purpose: the user's business profile: name, phone, email, address and the payment methods they accept; the invoice PDF prints it
+Purpose: the user's business profile: name, phone, email, address, the payment methods they accept and the layout of their invoice PDF; the invoice PDF prints it
 
 Answers:
 - Who do my invoices say they're from?
@@ -227,6 +237,7 @@ Answers:
 Notes:
 - The title and the navigation link show the saved business name, or "Add your business" with none; the link carries a building icon, and below the `sm` width only the icon shows.
 - Business name and phone are required; the rest is optional, and the PDF leaves out a line whose field is empty. Payment methods are checkboxes from a fixed list.
+- Invoice layout (phase 4.6, #210): a fieldset after the payment methods, legend "Invoice layout", help "Every invoice PDF uses it, including ones you download again.", and three cards in one row, which are one MUI radio group: "Letterhead" ("Your name on top, over a green rule."), "Side column" ("Invoice and customer details in a tinted column.") and "Emerald band" ("Your name in white on a green band."). A card is a drawn thumbnail (inline SVG in the tokens, `aria-hidden`), a radio with the name, and the line; the whole card is the radio's label. A card has a `field-border` edge; the selected one has a `primary` edge, a `primary-soft` fill and the checked radio, so it is never told apart by color alone. The arrow keys move the choice, and keyboard focus is the 2px `ink` ring on the radio. It is saved with the rest of the profile and is the only place the layout is chosen.
 - A new user lands here once after their first sign-in, with a welcome notice and "Skip for now" beside "Save and continue"; both go to Home.
 
 ### Not found (any unknown path)
@@ -235,6 +246,22 @@ Purpose: tell a visitor that no page lives at the address they typed or followed
 Notes:
 - Copy: "Page not found", "There's no page at this address. Check the link, or go to your home page.", and one "Go to home" button, which opens Home (or Sign in when no one is signed in).
 - It is the sign-in card's layout; the API's own "Route not found" answer is separate and never shown here.
+
+## The invoice PDF
+The one thing a business's own customers see. It is made in the browser from the invoice and the user's business profile (`FRONTEND/src/pdf/`), for the preview and for the downloads in the invoice tables.
+
+Layouts: the profile's `invoiceLayout` picks one, on the Business page only, and every PDF uses it, including a PDF of an older invoice downloaded again; no profile, or no saved choice, is Letterhead.
+- Letterhead: the business's name leads, over one `primary` rule; "Invoice #<n>" and the date sit on the right of it.
+- Side column: a tinted (`canvas`) column holds the invoice number, the date, "Bill to" and the payment methods; the business, the work and the money take the rest.
+- Emerald band: the business's name in white on a full-width `primary` band, with the invoice number and the date on its right.
+
+Common to all three:
+- Paper is US Letter, white, with no glass and no logo. Text is the built-in Helvetica: 10pt body, 9pt column headings, the business's name at 20pt (18pt in Side column) and the invoice number at 14pt.
+- The palette is a hex copy of the tokens (`primary`, `ink`, `muted`, `line`, `canvas`, `primary-soft`) in `pdfStyles.js`, because the renderer can't read CSS variables. It reads well in black and white: nothing is told apart by color alone.
+- Wording: "Bill to", "Job description", "Description", "Quantity", "Price", "Item total", "Subtotal", "Tax (<rate>%)" ("Tax" when the invoice has no rate), "Total", "Payment methods accepted" and "Thank you for your business."
+- A line whose field is empty is left out, and so is a block with nothing to show: with no business profile there is no business block and no payment methods; a customer with no address has no address lines. A missing amount is a dash. Nothing prints "undefined".
+- Page breaks: the column headings repeat on each page, a row is never split across pages (except one whose description is over 800 characters, which would otherwise be cut off), and the totals stay together. An invoice of two or more pages prints "Invoice #<n>, page x of y" at the foot of each page; a one-page invoice prints none. Side column repeats the invoice number, the date and the customer's name in its column from page 2.
+- Long words: automatic hyphenation is off for words up to 15 characters, and an email is cut after "@", "." or "-", so no false hyphen appears.
 
 ## Interaction patterns
 - Confirmations: a sweetalert2 dialog before a customer or an invoice is deleted. Its look lives in `FRONTEND/src/index.css` (sweetalert2's own variables, set on its container): paper, an `ink` 40% scrim, a secondary Cancel and a `danger` confirm button, and a call passes no colors. A call sets `reverseButtons`, so Cancel comes first in the markup and the tab order, and sets `focusCancel`, so focus starts on Cancel
