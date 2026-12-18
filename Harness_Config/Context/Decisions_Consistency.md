@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: 2026-12-16
+Last updated: 2026-12-18
 
 The standing rules every change to InvoiceMe must follow. A one-off choice is not a rule: it goes in its issue or pull request.
 
@@ -66,7 +66,7 @@ User-facing messages from the API come from `RESPONSE_MESSAGES` in `NODEAPI/util
 Reason:
 - One place to read and change what the user is told.
 
-Status: Accepted, pending (the literal messages in `utils/validators.js`, the `Invalid value for` path messages and the fallback message in `middlewares/errorMiddleware.js`, and the 404 message in `app.js` moved to `RESPONSE_MESSAGES`)
+Status: Accepted, pending (the literal messages in `utils/validators.js`, the `Invalid value for` path messages and the fallback message in `middlewares/errorMiddleware.js` moved to `RESPONSE_MESSAGES`)
 
 ### ADR-006
 API files follow one naming pattern.
