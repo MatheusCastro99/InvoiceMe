@@ -1,6 +1,6 @@
 # Architecture Design
 
-Last updated: 2026-12-16
+Last updated: 2026-12-18
 
 ## Structure
 
@@ -18,6 +18,8 @@ InvoiceMe/
 │       ├── config/
 │       ├── context/
 │       ├── pages/
+│       ├── pdf/
+│       │   └── layouts/
 │       └── utils/
 └── NODEAPI/
     ├── controllers/

@@ -4,7 +4,7 @@ A comprehensive, production-ready CRUD application for managing customers and ge
 
 **Version:** 2.61
 **Status:** Production-ready MVP
-**Stack:** MERN (MongoDB, Express.js, React.js, Node.js) + Tailwind CSS
+**Stack:** MERN (MongoDB, Express.js, React.js, Node.js) + Tailwind CSS and MUI
 
 ## Project Health
 
@@ -30,7 +30,7 @@ Current delivery includes:
 - **Invoice creation and history** with tax-aware business logic
 - **PDF-ready invoice flow** and frontend invoice views
 - **MongoDB-backed persistence** and health checks for runtime validation
-- **Responsive React UI** built with Vite + Tailwind
+- **React UI** built with Vite, Tailwind and MUI, for desktop and tablet windows
 - **Environment-based configuration** for local development and deployment
 
 ---
@@ -55,7 +55,7 @@ The project is currently in an active MVP / production-ready iteration for small
 
 - Create invoices from customer and service data
 - Calculate tax by state
-- Keep an invoice history (list and delete)
+- Keep an invoice history: search by number, filter by month or deleted customers, and delete
 - Generate invoice data ready for export and PDF rendering
 - Track invoice numbers to avoid duplicates among your own invoices
 
@@ -69,10 +69,10 @@ The project is currently in an active MVP / production-ready iteration for small
 
 **User Interface**
 
-- Responsive layout for desktop and tablet usage
+- Layout for desktop and tablet windows, 768px and wider; there is no phone layout
 - Toast notifications and alert dialogs
 - Smooth interaction feedback
-- Tailwind-driven styling and modern React components
+- Tailwind styling with MUI components
 
 ## Validation
 
@@ -215,7 +215,7 @@ Generated outputs are written to a local `graphify-out/` directory, including a 
 | [./PRD.md](./PRD.md) | Product requirements: what InvoiceMe does and for whom |
 | [./Project_Vision.md](./Project_Vision.md) | Why the project exists and where it is heading |
 | [../Docs/Project_Roadmap.md](../Docs/Project_Roadmap.md) | Planned improvements and near-term feature roadmap |
-| [../Harness_Config/Context/Decisions_Consistency.md](../Harness_Config/Context/Decisions_Consistency.md) | Architecture and engineering decisions (ADRs) |
+| [../Harness_Config/Context/Architecture_Decision_Record.md](../Harness_Config/Context/Architecture_Decision_Record.md) | Architecture Decision Record: the standing rules (ADRs) |
 | [../NODEAPI/API_DOCUMENTATION.md](../NODEAPI/API_DOCUMENTATION.md) | Complete API reference with examples |
 
 ## Project Architecture
@@ -261,10 +261,10 @@ InvoiceMe/
 │   ├── Project_Vision.md   # Vision and direction
 │   └── Project_Roadmap.md  # Planned work
 ├── Harness_Config/Context/
-│   ├── Architecture_Design.md   # Structure and key files
-│   ├── DataFlow.md              # How a request moves and fails
-│   ├── Decisions_Consistency.md # Standing rules (ADRs)
-│   └── UI_Guidelines.md         # UI authority
+│   ├── Architecture_Decision_Record.md # Standing rules (ADRs)
+│   ├── Architecture_Design.md          # Structure and key files
+│   ├── DataFlow.md                     # How a request moves and fails
+│   └── UI_Guidelines.md                # UI authority
 ├── package.json        # Root scripts to run API + frontend together
 └── .github/
     ├── workflows/

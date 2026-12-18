@@ -10,7 +10,7 @@ InvoiceMe is a customer and invoice tracking web application for small businesse
 
 ## Technical Specifications
 
-- **Frontend**: React single-page app, built with Vite and styled with Tailwind CSS
+- **Frontend**: React single-page app, built with Vite and styled with Tailwind CSS and MUI components
 - **API**: Node.js with Express
 - **Storage**: MongoDB, through Mongoose
 - **Sign-in**: Microsoft Entra External ID; the browser signs in with MSAL and the API checks every access token with `jose` (ADR-014)
@@ -32,7 +32,7 @@ The structure and the key files are in [Architecture Design](../Harness_Config/C
 - Build an invoice for a customer: date of service, line items, job description and price
 - Compute the tax rate from the customer's US state and the final price, on the server
 - Preview the invoice, save it, and download it as a PDF
-- List and delete invoices
+- List, search and delete invoices: Home finds an invoice by its number, and the lists filter by month and by deleted customers
 
 ### Sign-in
 - Sign up, sign in and sign out with Microsoft Entra External ID; every page needs a signed-in user, and the API refuses any request without a valid access token

@@ -48,7 +48,7 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
 - From the bug backlog ([#153](https://github.com/MatheusCastro99/InvoiceMe/issues/153)): a customer id on invoices, so a renamed customer's older invoices stay on their profile (ADR-008 keeps the copy of the customer's fields).
 - A migration that gives existing data to a first user.
 
-## Epic 4: UI Overhaul ([#204](https://github.com/MatheusCastro99/InvoiceMe/issues/204))
+## Epic 4: UI Overhaul ([#204](https://github.com/MatheusCastro99/InvoiceMe/issues/204)) [CONCLUDED]
 
 - Redesign on all pages to hold clear green (tech) color palette. The palette and tokens settled early, before Epic 2's screens ([#170](https://github.com/MatheusCastro99/InvoiceMe/issues/170)), stay as they are.
 - Finance theme design and adoption
