@@ -205,11 +205,10 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
 
   // The list is derived from the invoices given, which are never changed here, in the order given (newest first).
   // A customer's profile gets only that customer's invoices from the API (found by id); the month filter narrows either list.
-  // The search only exists on Home. One leading "#" is dropped; digits match the start of the invoice number, and any text matches part of the customer's name.
+  // The search only exists on Home. One leading "#" is dropped; any text matches part of the invoice number or part of the customer's name, ignoring case.
   const searchText = showCustomer ? query.trim() : "";
   const needle = searchText.replace(/^#/, "");
-  const numberSearch = /^\d+$/.test(needle);
-  const numberMatches = (invoice) => numberSearch && String(invoice.invoiceNumber).startsWith(needle);
+  const numberMatches = (invoice) => String(invoice.invoiceNumber).toLowerCase().includes(needle.toLowerCase());
   const nameMatches = (invoice) => String(invoice.companyName ?? "").toLowerCase().includes(needle.toLowerCase());
 
   const visibleInvoices = invoices.filter((invoice) => {
