@@ -291,3 +291,10 @@ Currently, 5 states are available for auto tax calculation. They are:
 - New `INVOICE_LAYOUTS` in `utils/constants.js` (the default first) and the message `RESPONSE_MESSAGES.INVOICE_LAYOUT_INVALID` ("Invalid invoice layout"). `validateBusinessData` accepts a missing layout and refuses any other value that is not in the list (null, an empty string, a list, an unknown name) with that message.
 - The frontend's invoice PDF moves to its own files and uses the profile's layout for every PDF: the preview and the downloads in the invoice tables.
 - `GET /` now answers `version: "v2.6"`.
+
+## v2.61
+
+### Backlog fix (#153):
+
+- A path that matches no route answers 404 `Route not found` through `errorMiddleware`, in the shared error shape `{ success, message, statusCode }` (ADR-001). The `path` field is gone. The 404 handler in `app.js` passes a `NotFoundError` to `next`, and the message is the new `RESPONSE_MESSAGES.ROUTE_NOT_FOUND` (ADR-005), with the same text as before. An unknown `/api/v2/` path with no valid token still answers 401 first.
+- `GET /` now answers `version: "v2.61"`.

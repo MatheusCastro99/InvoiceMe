@@ -15,7 +15,7 @@ const businessRoute = require("./routes/businessRoute");
 const errorMiddleware = require("./middlewares/errorMiddleware");
 const authMiddleware = require("./middlewares/authMiddleware");
 const userMiddleware = require("./middlewares/userMiddleware");
-const { ForbiddenError } = require("./utils/errors");
+const { ForbiddenError, NotFoundError } = require("./utils/errors");
 const { RESPONSE_MESSAGES: MESSAGES } = require("./utils/constants");
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
@@ -63,7 +63,7 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "InvoiceMe Business Maintenance API",
-    version: "v2.6",
+    version: "v2.61",
     status: "running",
   });
 });
@@ -85,13 +85,7 @@ app.use("/api/v2/invoices", invoiceRoute);
 app.use("/api/v2/business", businessRoute);
 
 // 404 Handler
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found",
-    path: req.originalUrl,
-  });
-});
+app.use((req, res, next) => next(new NotFoundError(MESSAGES.ROUTE_NOT_FOUND)));
 
 // Global Error Handler (MUST be last)
 app.use(errorMiddleware);
