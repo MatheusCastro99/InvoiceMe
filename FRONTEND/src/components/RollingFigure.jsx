@@ -7,15 +7,20 @@ const isDigit = (character) => /\d/.test(character);
 
 /**
  * A figure whose digits roll like odometer reels when it changes (UI_Guidelines.md, "Interaction patterns").
- * `text` is the figure as it is shown ("$1,234.56") or "—" while there is none. From "—", or when the
- * figure's length changes, every digit rolls; otherwise only the digits that changed do. They stop from left
- * to right. Screen readers get the plain `text`; the reels are hidden. Under reduced motion, and for "—", it is plain text.
+ * `text` is the figure as it is shown ("$1,234.56") or "—" while there is none. The first figure, or one whose
+ * length changed, rolls every digit; later ones roll only the digits that changed from the last figure shown,
+ * so the "—" shown while the server answers an edit doesn't count. They stop from left to right. Screen readers
+ * get the plain `text`; the reels are hidden. Under reduced motion, and for "—", it is plain text.
  */
 const RollingFigure = ({ text }) => {
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)", { noSsr: true });
-  // The figure that was shown before this one, and a count that gives a restarted reel a new key
-  const [shown, setShown] = useState({ text, from: text, version: 0 });
-  if (shown.text !== text) setShown({ text, from: shown.text, version: shown.version + 1 });
+  // The last figure shown (not "—"), the one before it, and a count that gives a restarted reel a new key
+  const [shown, setShown] = useState({ text, figure: text, from: text, version: 0 });
+  if (shown.text !== text) {
+    setShown(text === "—"
+      ? { ...shown, text }
+      : { text, figure: text, from: shown.figure, version: shown.version + 1 });
+  }
 
   if (reducedMotion || text === "—") return text;
 

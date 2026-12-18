@@ -3,7 +3,8 @@
  * (the one place colors are defined); nothing here holds a hex value. `nativeColor` lets MUI
  * derive its hover and focus shades from a `var()` with CSS color functions instead of parsing it.
  * The button kinds of UI_Guidelines.md are the defaults below: primary is `contained`, secondary
- * is `outlined`, danger is `contained` with `color="error"` and quiet is `text`.
+ * is `outlined`, danger is `contained` with `color="error"` (`outlined` with `color="error"` is the delete
+ * dialog's danger button before it is held or armed) and quiet is `text`.
  */
 import { createTheme } from "@mui/material/styles";
 

@@ -19,7 +19,7 @@ const HINTS = {
  * (`role="alertdialog"`) with Cancel first and focused, and a danger button that deletes when it is held for 1s
  * or pressed twice. `phase` is the button's state: `idle`, `holding` (the fill sweeps), `early` (released
  * too soon, nothing deleted) or `armed` (a quick press; the next press deletes). Under reduced motion there is no
- * hold: the button is solid and one press deletes. `onConfirm` runs the delete; the caller closes the dialog.
+ * hold: the button is solid and one press deletes. `onConfirm` runs the delete, once per opening; the caller closes the dialog.
  */
 const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClose }) => {
   const reducedMotion = useMediaQuery(REDUCED_MOTION, { noSsr: true });
@@ -30,6 +30,8 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
   const press = useRef(null);
   // True from a press's start until its own click is let through, so that click is not counted as a second press
   const pressClick = useRef(false);
+  // True once this opening has deleted, so a later release, click or double-click can't delete again during the fade-out
+  const confirmed = useRef(false);
   const id = useId();
   const titleId = `${id}-title`;
   const bodyId = `${id}-body`;
@@ -38,6 +40,7 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
   // Closing, or leaving the page, must not let a timer delete afterwards
   useEffect(() => {
     if (!open) return undefined;
+    confirmed.current = false;
     return () => {
       clearTimeout(holdTimer.current);
       clearTimeout(armTimer.current);
@@ -46,6 +49,14 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
     };
   }, [open]);
 
+  // Deletes once per opening
+  const confirm = () => {
+    if (confirmed.current) return;
+    confirmed.current = true;
+    clearTimeout(armTimer.current);
+    onConfirm();
+  };
+
   const arm = () => {
     clearTimeout(armTimer.current);
     setPhase("armed");
@@ -53,7 +64,7 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
   };
 
   const startPress = () => {
-    if (press.current) return;
+    if (press.current || confirmed.current) return;
     const armed = phase === "armed";
     press.current = { at: Date.now(), armed };
     pressClick.current = true;
@@ -62,7 +73,7 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
     setPhase("holding");
     holdTimer.current = setTimeout(() => {
       press.current = null;
-      onConfirm();
+      confirm();
     }, HOLD_MS);
   };
 
@@ -74,7 +85,7 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
     clearTimeout(holdTimer.current);
     if (aborted) pressClick.current = false;
     if (current.armed) {
-      if (!aborted) onConfirm();
+      if (!aborted) confirm();
       return;
     }
     if (!aborted && Date.now() - current.at < QUICK_MS) arm();
@@ -83,15 +94,16 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
 
   // A click that no pointer or key press started is an activation by assistive technology: a quick press
   const handleClick = () => {
+    if (confirmed.current) return;
     if (reducedMotion) {
-      onConfirm();
+      confirm();
       return;
     }
     if (pressClick.current) {
       pressClick.current = false;
       return;
     }
-    if (phase === "armed") onConfirm();
+    if (phase === "armed") confirm();
     else arm();
   };
 
@@ -134,6 +146,7 @@ const ConfirmDeleteDialog = ({ open, title, body, confirmLabel, onConfirm, onClo
     <Dialog
       open={open}
       onClose={onClose}
+      transitionDuration={reducedMotion ? 0 : undefined}
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={bodyId}

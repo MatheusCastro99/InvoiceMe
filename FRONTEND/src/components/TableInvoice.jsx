@@ -254,52 +254,55 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
             slotProps={{ typography: { className: `text-sm font-medium ${customersReady ? "text-ink" : "text-muted"}` } }}
           />
         )}
-        {showCustomer && (
-          <div className="ml-auto flex w-64 justify-end">
-            <div
-              onBlur={handleSearchBlur}
-              className={`flex h-10 items-center rounded-md border border-field-border bg-white p-px has-[input:focus-visible]:border-primary has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1 has-[input:focus-visible]:outline-primary motion-safe:transition-[width] motion-safe:duration-200 ${searchOpen ? "w-64" : "w-10 motion-safe:delay-75"}`}
-            >
-              <Button
-                ref={magnifierRef}
-                variant="text"
-                size="small"
-                className="size-9 min-w-0! shrink-0 p-0!"
-                aria-label="Search invoices"
-                aria-expanded={searchOpen}
-                aria-controls={searchInputId}
-                onClick={() => (searchOpen ? inputRef.current?.focus() : setSearchOpen(true))}
+        {/* The note grows leftward: the search slot, last, keeps its place at the bar's right end */}
+        <div className="ml-auto flex items-end gap-x-6">
+          <p className="text-sm text-muted" aria-live="polite">
+            {countText} · Newest first
+          </p>
+          {showCustomer && (
+            <div className="flex w-64 justify-end">
+              <div
+                onBlur={handleSearchBlur}
+                className={`flex h-10 items-center rounded-md border border-field-border bg-white p-px has-[input:focus-visible]:border-primary has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1 has-[input:focus-visible]:outline-primary motion-safe:transition-[width] motion-safe:duration-200 ${searchOpen ? "w-64" : "w-10 motion-safe:delay-75"}`}
               >
-                <FontAwesomeIcon icon={faMagnifyingGlass} />
-              </Button>
-              <InputBase
-                id={searchInputId}
-                inputRef={inputRef}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Invoice # or customer"
-                inputProps={{ "aria-label": "Search invoices by number or customer", autoComplete: "off" }}
-                inert={!searchOpen}
-                className={`min-w-0 flex-1 px-1 text-sm motion-safe:transition-opacity ${searchOpen ? "opacity-100 motion-safe:delay-75 motion-safe:duration-150" : "opacity-0 motion-safe:duration-100"}`}
-              />
-              <Button
-                ref={clearRef}
-                variant="text"
-                size="small"
-                className={`size-8 min-w-0! shrink-0 p-0! motion-safe:transition-opacity ${searchOpen ? "opacity-100 motion-safe:delay-150 motion-safe:duration-150" : "opacity-0 motion-safe:duration-100"}`}
-                aria-label="Clear search"
-                inert={!searchOpen}
-                onClick={clearSearch}
-              >
-                <FontAwesomeIcon icon={faXmark} />
-              </Button>
+                <Button
+                  ref={magnifierRef}
+                  variant="text"
+                  size="small"
+                  className="size-9 min-w-0! shrink-0 p-0!"
+                  aria-label="Search invoices"
+                  aria-expanded={searchOpen}
+                  aria-controls={searchInputId}
+                  onClick={() => (searchOpen ? inputRef.current?.focus() : setSearchOpen(true))}
+                >
+                  <FontAwesomeIcon icon={faMagnifyingGlass} />
+                </Button>
+                <InputBase
+                  id={searchInputId}
+                  inputRef={inputRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Invoice # or customer"
+                  inputProps={{ "aria-label": "Search invoices by number or customer", autoComplete: "off" }}
+                  inert={!searchOpen}
+                  className={`min-w-0 flex-1 px-1 text-sm motion-safe:transition-opacity ${searchOpen ? "opacity-100 motion-safe:delay-75 motion-safe:duration-150" : "opacity-0 motion-safe:duration-100"}`}
+                />
+                <Button
+                  ref={clearRef}
+                  variant="text"
+                  size="small"
+                  className={`size-8 min-w-0! shrink-0 p-0! motion-safe:transition-opacity ${searchOpen ? "opacity-100 motion-safe:delay-150 motion-safe:duration-150" : "opacity-0 motion-safe:duration-100"}`}
+                  aria-label="Clear search"
+                  inert={!searchOpen}
+                  onClick={clearSearch}
+                >
+                  <FontAwesomeIcon icon={faXmark} />
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-        <p className={`${showCustomer ? "" : "ml-auto "}text-sm text-muted`} aria-live="polite">
-          {countText} · Newest first
-        </p>
+          )}
+        </div>
       </div>
       {visibleInvoices.length === 0 && needle ? (
         <EmptyState
