@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button, Collapse, TextField, useMediaQuery } from "@mui/material";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCircleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { parseDollarsToCents, parseQuantity, lineTotalCents, formatCents } from "../utils/money";
 
 const emptyRow = (id) => ({
@@ -100,7 +102,12 @@ const TableDescription = (props) => {
             onFocus={() => { if (focusId === row.id) setFocusId(null); }}
             inputRef={field === "description" && focusId === row.id ? (input) => input?.focus() : undefined}
             error={invalid}
-            helperText={invalid ? message : undefined}
+            helperText={invalid ? (
+                <>
+                    <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" className="mr-1.5" />
+                    {message}
+                </>
+            ) : undefined}
             slotProps={{ htmlInput: { "aria-label": `${label}, row ${rowIndex + 1}`, className: numeric ? "text-right tabular-nums" : undefined } }}
         />
     );

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Checkbox, FormControlLabel, Radio, RadioGroup, TextField } from "@mui/material";
 import { toast } from "react-toastify";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCircleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { useBusiness } from "../context/useBusiness";
 import LayoutThumbnail from "../components/LayoutThumbnail";
 import {
@@ -17,7 +19,7 @@ import {
 const buttonSize = "px-6 py-2 text-base";
 
 /**
- * A text field (the theme gives its edges, label and message their colors) whose error shows under it, with a danger border: a message, never colour alone.
+ * A text field (the theme gives its edges, label and message their colors) whose error shows under it, with a danger border and an icon: a message, never colour alone.
  * `hint` is the quiet help shown while the field is valid.
  */
 const Field = ({ error, hint, ...props }) => (
@@ -25,7 +27,16 @@ const Field = ({ error, hint, ...props }) => (
     {...props}
     fullWidth
     error={Boolean(error)}
-    helperText={error || hint}
+    helperText={
+      error ? (
+        <>
+          <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" className="mr-1.5" />
+          {error}
+        </>
+      ) : (
+        hint
+      )
+    }
     slotProps={{ formHelperText: { role: error ? "alert" : undefined }, ...props.slotProps }}
   />
 );

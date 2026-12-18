@@ -289,7 +289,12 @@ const InvoicePage = () => {
                                             id: "dateField",
                                             fullWidth: true,
                                             error: dateHasError,
-                                            helperText: dateHasError ? "Enter a real date as MM/DD/YYYY" : undefined,
+                                            helperText: dateHasError ? (
+                                                <>
+                                                    <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" className="mr-1.5" />
+                                                    Enter a real date as MM/DD/YYYY
+                                                </>
+                                            ) : undefined,
                                             onBlur: () => setDateTouched(true),
                                         },
                                     }}
