@@ -55,7 +55,7 @@ The project is currently in an active MVP / production-ready iteration for small
 
 - Create invoices from customer and service data
 - Calculate tax by state
-- Keep an invoice history: search by number, filter by month or deleted customers, and delete
+- Keep an invoice history: search by number or customer, filter by month or deleted customers, and delete
 - Generate invoice data ready for export and PDF rendering
 - Track invoice numbers to avoid duplicates among your own invoices
 

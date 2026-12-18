@@ -117,7 +117,7 @@ Reason:
 
 Rules:
 - New code follows this rule now.
-- Field validity and its styling are state, rendered through MUI's `error` and `helperText` props.
+- Field validity and its styling are state, rendered through MUI's `error` and `helperText` props for an invalid field, and through a state-driven `className` for a valid field's edge.
 - Mounting the app on `#root` in `main.jsx` is the one exception.
 
 Status: Accepted, current
@@ -135,7 +135,7 @@ Rules:
 Status: Accepted, current
 
 ### ADR-011
-MUI is the component library for the frontend. New screens and components use MUI components; `flowbite-react` is not used in new code.
+MUI is the component library for the frontend. New screens and components use MUI components; `flowbite-react` is not used.
 
 Reason:
 - Two component libraries give the screens two looks and two ways of doing the same thing.
