@@ -1,13 +1,13 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, FormControlLabel, MenuItem, Select, Switch } from "@mui/material";
+import { Button, Collapse, FormControlLabel, InputBase, MenuItem, Select, Switch, useMediaQuery } from "@mui/material";
 import { toast } from "react-toastify";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronDown, faDownload, faFileInvoice, faTrashCan } from "@fortawesome/free-solid-svg-icons";
-import Swal from "sweetalert2";
+import { faChevronDown, faDownload, faFileInvoice, faMagnifyingGlass, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
 import axios from "axios";
 import API_ENDPOINTS from "../config/apiConfig";
 import { downloadInvoicePdf } from "../pdf/downloadInvoicePdf";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { EmptyState, FadeIn, FailedState } from "./ListState";
 import { formatDateOfService, formatMonthKey, monthKeyOfService } from "../utils/date";
 import { formatCents } from "../utils/money";
@@ -24,6 +24,20 @@ const moneyCell = "px-4 py-3 text-right tabular-nums";
 
 // A quiet icon-only button: the accessible name carries the invoice number
 const iconButton = "min-w-0! p-2!";
+
+// The part of a text that the search matched: `match` is looked for, ignoring case, and its first occurrence is marked
+const Highlight = ({ text, match }) => {
+  const value = String(text ?? "");
+  const at = match ? value.toLowerCase().indexOf(match.toLowerCase()) : -1;
+  if (at < 0) return value;
+  return (
+    <>
+      {value.slice(0, at)}
+      <mark className="rounded-sm bg-primary-soft px-px text-ink ring-1 ring-primary">{value.slice(at, at + match.length)}</mark>
+      {value.slice(at + match.length)}
+    </>
+  );
+};
 
 // A skeleton that keeps the table's shape: a header strip and rows of bars, announced as one status
 const InvoiceSkeleton = () => (
@@ -60,6 +74,23 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
   const [month, setMonth] = useState(ALL_MONTHS);
   // The invoices whose detail row is open, by id
   const [open, setOpen] = useState({});
+  // The invoice the delete confirmation is about, and whether it is open
+  const [toDelete, setToDelete] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  // The search (Home only): the text typed, and whether its field is open
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const inputRef = useRef(null);
+  const magnifierRef = useRef(null);
+  const clearRef = useRef(null);
+  const searchInputId = useId();
+  // Under reduced motion the Details row opens and closes at once
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)", { noSsr: true });
+
+  // Opening the search puts the cursor in its field (the field can't take focus until it has stopped being inert)
+  useEffect(() => {
+    if (searchOpen) inputRef.current?.focus();
+  }, [searchOpen]);
 
   const saveInvoice = async (invoice) => {
     // A PDF made while the profile read failed would print without the business details
@@ -77,28 +108,52 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
   };
 
   const deleteInvoice = async (invoice) => {
-    const result = await Swal.fire({
-      title: `Delete invoice #${invoice.invoiceNumber}?`,
-      text: "This can't be undone.",
-      showCancelButton: true,
-      cancelButtonText: "Cancel",
-      confirmButtonText: "Delete invoice",
-      reverseButtons: true,
-      focusCancel: true,
-    });
-
-    if (result.isConfirmed) {
-      try {
-        await axios.delete(API_ENDPOINTS.INVOICES.DELETE(invoice._id));
-        toast.success("Invoice deleted");
-        getInvoices();
-      } catch (error) {
-        toast.error(error.response?.data?.message ?? error.message);
-      }
+    setConfirming(false);
+    try {
+      await axios.delete(API_ENDPOINTS.INVOICES.DELETE(invoice._id));
+      toast.success("Invoice deleted");
+      getInvoices();
+    } catch (error) {
+      toast.error(error.response?.data?.message ?? error.message);
     }
   };
 
+  // The dialog's invoice stays set while the dialog fades out, so it keeps its words
+  const askToDelete = (invoice) => {
+    setToDelete(invoice);
+    setConfirming(true);
+  };
+
   const toggleDetail = (id) => setOpen((current) => ({ ...current, [id]: !current[id] }));
+
+  const closeSearch = () => {
+    setQuery("");
+    setSearchOpen(false);
+    magnifierRef.current?.focus();
+  };
+
+  const clearSearch = () => {
+    if (!query) {
+      closeSearch();
+      return;
+    }
+    setQuery("");
+    inputRef.current?.focus();
+  };
+
+  // Leaving the box with nothing typed closes it; moving between the magnifier, the field and the clear button doesn't
+  const handleSearchBlur = (event) => {
+    const next = event.relatedTarget;
+    if (!searchOpen || query || next === magnifierRef.current || next === inputRef.current || next === clearRef.current) return;
+    setSearchOpen(false);
+  };
+
+  const handleSearchKeyDown = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    if (query) setQuery("");
+    else closeSearch();
+  };
 
   const clearFilters = () => {
     setMonth(ALL_MONTHS);
@@ -150,7 +205,14 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
 
   // The list is derived from the invoices given, which are never changed here, in the order given (newest first).
   // A customer's profile gets only that customer's invoices from the API (found by id); the month filter narrows either list.
+  // The search only exists on Home. One leading "#" is dropped; any text matches part of the invoice number or part of the customer's name, ignoring case.
+  const searchText = showCustomer ? query.trim() : "";
+  const needle = searchText.replace(/^#/, "");
+  const numberMatches = (invoice) => String(invoice.invoiceNumber).toLowerCase().includes(needle.toLowerCase());
+  const nameMatches = (invoice) => String(invoice.companyName ?? "").toLowerCase().includes(needle.toLowerCase());
+
   const visibleInvoices = invoices.filter((invoice) => {
+    if (needle && !numberMatches(invoice) && !nameMatches(invoice)) return false;
     if (onlyDeleted && !customerIsGone(invoice)) return false;
     if (activeMonth !== ALL_MONTHS && monthKeyOfService(invoice.dateOfService) !== activeMonth) return false;
     return true;
@@ -191,11 +253,65 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
             slotProps={{ typography: { className: `text-sm font-medium ${customersReady ? "text-ink" : "text-muted"}` } }}
           />
         )}
-        <p className="ml-auto text-sm text-muted" aria-live="polite">
-          {countText} · Newest first
-        </p>
+        {/* The note grows leftward: the search slot, last, keeps its place at the bar's right end */}
+        <div className="ml-auto flex items-end gap-x-6">
+          <p className="text-sm text-muted" aria-live="polite">
+            {countText} · Newest first
+          </p>
+          {showCustomer && (
+            <div className="flex w-64 justify-end">
+              <div
+                onBlur={handleSearchBlur}
+                className={`flex h-10 items-center rounded-md border border-field-border bg-white p-px has-[input:focus-visible]:border-primary has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1 has-[input:focus-visible]:outline-primary motion-safe:transition-[width] motion-safe:duration-200 ${searchOpen ? "w-64" : "w-10 motion-safe:delay-75"}`}
+              >
+                <Button
+                  ref={magnifierRef}
+                  variant="text"
+                  size="small"
+                  className="size-9 min-w-0! shrink-0 p-0!"
+                  aria-label="Search invoices"
+                  aria-expanded={searchOpen}
+                  aria-controls={searchInputId}
+                  onClick={() => (searchOpen ? inputRef.current?.focus() : setSearchOpen(true))}
+                >
+                  <FontAwesomeIcon icon={faMagnifyingGlass} />
+                </Button>
+                <InputBase
+                  id={searchInputId}
+                  inputRef={inputRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Invoice # or customer"
+                  inputProps={{ "aria-label": "Search invoices by number or customer", autoComplete: "off" }}
+                  inert={!searchOpen}
+                  className={`min-w-0 flex-1 px-1 text-sm motion-safe:transition-opacity ${searchOpen ? "opacity-100 motion-safe:delay-75 motion-safe:duration-150" : "opacity-0 motion-safe:duration-100"}`}
+                />
+                <Button
+                  ref={clearRef}
+                  variant="text"
+                  size="small"
+                  className={`size-8 min-w-0! shrink-0 p-0! motion-safe:transition-opacity ${searchOpen ? "opacity-100 motion-safe:delay-150 motion-safe:duration-150" : "opacity-0 motion-safe:duration-100"}`}
+                  aria-label="Clear search"
+                  inert={!searchOpen}
+                  onClick={clearSearch}
+                >
+                  <FontAwesomeIcon icon={faXmark} />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-      {visibleInvoices.length === 0 ? (
+      {visibleInvoices.length === 0 && needle ? (
+        <EmptyState
+          icon={faFileInvoice}
+          title={`No invoices match "${searchText}"`}
+          action={<Button variant="outlined" onClick={() => { setQuery(""); inputRef.current?.focus(); }}>Clear search</Button>}
+        >
+          Check the spelling, or search by invoice number.
+        </EmptyState>
+      ) : visibleInvoices.length === 0 ? (
         <EmptyState
           icon={faFileInvoice}
           title={emptyTitle()}
@@ -226,10 +342,12 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                 return (
                   <Fragment key={invoice._id}>
                     <tr className={`border-t border-line ${expanded ? "bg-primary-soft" : "hover:bg-primary-soft"}`}>
-                      <td className="px-4 py-3 tabular-nums text-muted">{number}</td>
+                      <td className="px-4 py-3 tabular-nums text-muted">
+                        #<Highlight text={String(invoice.invoiceNumber)} match={numberMatches(invoice) ? needle : ""} />
+                      </td>
                       {showCustomer && (
                         <td className="px-4 py-3">
-                          {invoice.companyName}
+                          <Highlight text={invoice.companyName} match={needle} />
                           {customerIsGone(invoice) && (
                             <span className="ml-2 inline-block whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-xs text-muted">Deleted customer</span>
                           )}
@@ -268,7 +386,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                             className={iconButton}
                             aria-label={`Delete invoice ${number}`}
                             title={`Delete invoice ${number}`}
-                            onClick={() => deleteInvoice(invoice)}
+                            onClick={() => askToDelete(invoice)}
                           >
                             <FontAwesomeIcon icon={faTrashCan} />
                           </Button>
@@ -278,7 +396,7 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                             aria-expanded={expanded}
                             aria-controls={detailId}
                             aria-label={`Details for invoice ${number}`}
-                            endIcon={<FontAwesomeIcon icon={faChevronDown} className={expanded ? "rotate-180" : ""} />}
+                            endIcon={<FontAwesomeIcon icon={faChevronDown} className={`motion-safe:transition-transform motion-safe:duration-200 ${expanded ? "rotate-180" : ""}`} />}
                             onClick={() => toggleDetail(invoice._id)}
                           >
                             Details
@@ -286,36 +404,38 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
                         </div>
                       </td>
                     </tr>
-                    {expanded && (
-                      <tr id={detailId} className="bg-primary-soft">
-                        <td colSpan={columnCount(showCustomer)} className="px-4 pb-4 pt-1">
-                          <p className="text-sm font-medium text-muted">Job description</p>
-                          <p className="mt-1 text-base text-ink">{invoice.jobDescription || "No description was saved."}</p>
-                          {lines.length > 0 && (
-                            <table className="mt-3 w-full max-w-3xl text-left text-sm">
-                              <thead>
-                                <tr className="text-muted">
-                                  <th scope="col" className="py-1 pr-4 font-medium">Description</th>
-                                  <th scope="col" className="px-4 py-1 text-right font-medium">Quantity</th>
-                                  <th scope="col" className="px-4 py-1 text-right font-medium">Price</th>
-                                  <th scope="col" className="py-1 pl-4 text-right font-medium">Line total</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {lines.map((line, index) => (
-                                  <tr key={index} className="border-t border-line">
-                                    <td className="py-1 pr-4 text-ink">{line.description}</td>
-                                    <td className="px-4 py-1 text-right tabular-nums text-ink">{line.quantity}</td>
-                                    <td className="px-4 py-1 text-right tabular-nums text-muted">{formatCents(line.unitPriceCents)}</td>
-                                    <td className="py-1 pl-4 text-right tabular-nums text-ink">{formatCents(line.lineTotalCents)}</td>
+                    <tr id={detailId} className="bg-primary-soft">
+                      <td colSpan={columnCount(showCustomer)} className="p-0">
+                        <Collapse in={expanded} timeout={reducedMotion ? 0 : 200} easing="ease-out">
+                          <div inert={!expanded} className="px-4 pb-4 pt-1">
+                            <p className="text-sm font-medium text-muted">Job description</p>
+                            <p className="mt-1 text-base text-ink">{invoice.jobDescription || "No description was saved."}</p>
+                            {lines.length > 0 && (
+                              <table className="mt-3 w-full max-w-3xl text-left text-sm">
+                                <thead>
+                                  <tr className="text-muted">
+                                    <th scope="col" className="py-1 pr-4 font-medium">Description</th>
+                                    <th scope="col" className="px-4 py-1 text-right font-medium">Quantity</th>
+                                    <th scope="col" className="px-4 py-1 text-right font-medium">Price</th>
+                                    <th scope="col" className="py-1 pl-4 text-right font-medium">Line total</th>
                                   </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </td>
-                      </tr>
-                    )}
+                                </thead>
+                                <tbody>
+                                  {lines.map((line, index) => (
+                                    <tr key={index} className="border-t border-line">
+                                      <td className="py-1 pr-4 text-ink">{line.description}</td>
+                                      <td className="px-4 py-1 text-right tabular-nums text-ink">{line.quantity}</td>
+                                      <td className="px-4 py-1 text-right tabular-nums text-muted">{formatCents(line.unitPriceCents)}</td>
+                                      <td className="py-1 pl-4 text-right tabular-nums text-ink">{formatCents(line.lineTotalCents)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </div>
+                        </Collapse>
+                      </td>
+                    </tr>
                   </Fragment>
                 );
               })}
@@ -323,6 +443,14 @@ const TableInvoice = ({ invoices, status, onRetry, getInvoices, customers, custo
           </table>
         </div>
       )}
+      <ConfirmDeleteDialog
+        open={confirming}
+        title={`Delete invoice #${toDelete?.invoiceNumber}?`}
+        body="This can't be undone."
+        confirmLabel="Delete invoice"
+        onConfirm={() => deleteInvoice(toDelete)}
+        onClose={() => setConfirming(false)}
+      />
     </FadeIn>
   );
 };

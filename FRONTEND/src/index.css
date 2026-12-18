@@ -141,66 +141,6 @@ nav.glass-nav .MuiButtonBase-root.Mui-focusVisible {
 }
 
 /*
-  Dialogs (UI_Guidelines.md, "Shared parts"): sweetalert2's confirm dialogs, on paper over an `ink` 40% scrim.
-  The look comes from sweetalert2's own variables, set on its container (its defaults sit on :root, so a
-  class selector here wins whatever the order of the sheets); a dialog call passes no colors. The confirm
-  button is the danger button and Cancel the secondary one. The calls set `reverseButtons`, which puts
-  Cancel first in the markup too, so the tab order matches what is seen.
-*/
-.swal2-container {
-  --swal2-backdrop: color-mix(in srgb, var(--color-ink) 40%, transparent);
-  --swal2-background: white;
-  --swal2-color: var(--color-ink);
-  --swal2-border: 1px solid var(--color-line);
-  --swal2-border-radius: 0.75rem;
-  --swal2-width: 28rem;
-  --swal2-padding: 1.5rem;
-  --swal2-title-padding: 0;
-  --swal2-html-container-padding: 0.5rem 0 0;
-  --swal2-actions-justify-content: flex-end;
-  --swal2-actions-margin: 1.5rem 0 0;
-  --swal2-confirm-button-background-color: var(--color-danger);
-  --swal2-confirm-button-color: white;
-  --swal2-cancel-button-background-color: white;
-  --swal2-cancel-button-color: var(--color-ink);
-}
-
-.swal2-container .swal2-popup {
-  box-shadow: var(--shadow-card);
-}
-
-.swal2-container .swal2-title {
-  font-size: 1.125rem;
-  line-height: 1.75rem;
-  font-weight: 600;
-  text-align: left;
-}
-
-.swal2-container .swal2-html-container {
-  color: var(--color-muted);
-  font-size: 1rem;
-  text-align: left;
-}
-
-.swal2-container .swal2-styled {
-  margin: 0 0 0 0.5rem;
-}
-
-.swal2-container .swal2-styled.swal2-cancel {
-  border: 1px solid var(--color-line);
-}
-
-.swal2-container .swal2-styled.swal2-cancel:hover {
-  background-color: var(--color-primary-soft);
-}
-
-.swal2-container .swal2-styled:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-  box-shadow: none;
-}
-
-/*
   Loaded content fades in over the skeleton that stood in its place (UI_Guidelines.md, "Interaction
   patterns"). Static under reduced motion.
 */
@@ -217,5 +157,81 @@ nav.glass-nav .MuiButtonBase-root.Mui-focusVisible {
 @media (prefers-reduced-motion: no-preference) {
   .fade-in {
     animation: fade-in 200ms ease-out;
+  }
+
+  /* A line row added to the invoice's table fades in and moves down 8px as its height grows (UI_Guidelines.md, "Interaction patterns") */
+  .row-in {
+    animation: row-in 220ms ease-out;
+  }
+
+  /* A digit reel of RollingFigure rolls from --from to --to (digits of 1.2em), taking --roll-ms */
+  .reel-roll {
+    animation: reel-roll var(--roll-ms) cubic-bezier(0.15, 0.75, 0.25, 1) forwards;
+  }
+
+  /* "Save invoice" once saved (PdfPage): the check is drawn in, the ring grows in, then the button pops away */
+  .save-check {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: draw 260ms 160ms ease-out forwards;
+  }
+
+  .save-ring {
+    animation: ring 360ms ease-out;
+  }
+
+  .save-pop {
+    animation: pop 220ms ease-in forwards;
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ring {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.18);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+/* A digit reel at rest shows its digit (--to) */
+.reel-strip {
+  transform: translateY(calc(var(--to) * -1.2em));
+}
+
+@keyframes reel-roll {
+  from {
+    transform: translateY(calc(var(--from) * -1.2em));
+  }
+
+  to {
+    transform: translateY(calc(var(--to) * -1.2em));
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
   }
 }

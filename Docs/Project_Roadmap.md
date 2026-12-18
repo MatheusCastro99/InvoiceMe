@@ -62,6 +62,7 @@ Decided on 2026-11-19 and recorded as ADR-014: the API runs as a container on Az
   - 4.4 [#208](https://github.com/MatheusCastro99/InvoiceMe/issues/208): create and edit customer
   - 4.5 [#209](https://github.com/MatheusCastro99/InvoiceMe/issues/209): invoice form
   - 4.6 [#210](https://github.com/MatheusCastro99/InvoiceMe/issues/210): invoice preview and the invoice PDF
+  - 4.7 [#214](https://github.com/MatheusCastro99/InvoiceMe/issues/214): hold-to-confirm deletes, the invoice search, and interaction motion
 
 ## Epic 5: Dockerization and staging
 
