@@ -1,6 +1,6 @@
 # InvoiceMe API Documentation
 
-## API Version: v2.6
+## API Version: v2.61
 
 ### Base URL
 
@@ -597,6 +597,8 @@ All amounts are integer cents (ADR-012). `taxRate` is a percentage.
 | 409  | Conflict - Duplicate resource (e.g., duplicate phone number) |
 | 500  | Internal Server Error                                        |
 
+A path that matches no route answers 404 `Route not found` in the error shape above. An unknown `/api/v2/` path answers 401 first when there is no valid token.
+
 ---
 
 ## Common Error Messages
@@ -690,7 +692,11 @@ console.log(data.data.taxRate); // 7.25
 
 The full history is in [`VersionLog.md`](./VersionLog.md).
 
-### v2.6 (Current)
+### v2.61 (Current)
+
+- A path that matches no route answers 404 `Route not found` in the error shape above, `{ success, message, statusCode }`; the `path` field is gone (#153).
+
+### v2.6
 
 - `PUT /business` and `GET /business` carry `invoiceLayout` (`letterhead`, `side-column` or `emerald-band`): the layout of every invoice PDF. Left out it is `letterhead`; an unknown value answers 400 `Invalid invoice layout`. A profile saved before this version answers `letterhead`, with no migration (#210).
 

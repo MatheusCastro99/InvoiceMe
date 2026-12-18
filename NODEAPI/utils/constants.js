@@ -85,6 +85,7 @@ const RESPONSE_MESSAGES = {
   // Error Messages
   CUSTOMER_NOT_FOUND: "Customer not found",
   INVOICE_NOT_FOUND: "Invoice not found",
+  ROUTE_NOT_FOUND: "Route not found",
   INVALID_REQUEST: "Invalid request data",
   INVALID_ID: "Invalid id format",
   CUSTOMER_ID_INVALID: "A valid customer id is required",

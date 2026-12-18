@@ -5,13 +5,16 @@
 
 const request = require("./setup/authedRequest");
 const app = require("../app");
+const { RESPONSE_MESSAGES: MESSAGES } = require("../utils/constants");
+
+const NOT_FOUND_BODY = { success: false, message: MESSAGES.ROUTE_NOT_FOUND, statusCode: 404 };
 
 describe("GET /", () => {
   it("answers 200 with the running status", async () => {
     const res = await request(app).get("/");
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ success: true, status: "running", version: "v2.6" });
+    expect(res.body).toMatchObject({ success: true, status: "running", version: "v2.61" });
   });
 });
 
@@ -30,7 +33,7 @@ describe("GET /debug/db", () => {
     const res = await request(app).get("/debug/db");
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ success: false, message: "Route not found" });
+    expect(res.body).toEqual(NOT_FOUND_BODY);
   });
 });
 
@@ -43,20 +46,16 @@ describe("the removed old-version paths (no alias)", () => {
     const res = await request(app).get(path);
 
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ success: false, message: "Route not found", path });
+    expect(res.body).toEqual(NOT_FOUND_BODY);
   });
 });
 
 describe("unknown route", () => {
-  it("answers 404 with 'Route not found' and the requested path", async () => {
+  it("answers 404 in the shared error shape, with no path", async () => {
     const res = await request(app).get("/api/v2/nothing-here");
 
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({
-      success: false,
-      message: "Route not found",
-      path: "/api/v2/nothing-here",
-    });
+    expect(res.body).toEqual(NOT_FOUND_BODY);
   });
 });
 

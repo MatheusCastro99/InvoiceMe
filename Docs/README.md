@@ -2,7 +2,7 @@
 
 A comprehensive, production-ready CRUD application for managing customers and generating invoices for a small businesses.
 
-**Version:** 2.6
+**Version:** 2.61
 **Status:** Production-ready MVP
 **Stack:** MERN (MongoDB, Express.js, React.js, Node.js) + Tailwind CSS
 
@@ -138,7 +138,11 @@ curl -X POST http://localhost:3000/api/v2/customers \
 
 ## Version History
 
-### v2.6 (current)
+### v2.61 (current)
+
+The API answers an unknown path in its usual error shape (#153).
+
+### v2.6
 
 The invoice PDF has three layouts, Letterhead, Side column and Emerald band, chosen once on the Business page and used by every PDF, including one downloaded again for an older invoice. The PDF is US Letter, repeats its column headings on each page, never splits a row across pages, prints "Invoice #<n>, page x of y" on invoices of two or more pages and leaves out a line whose field is empty. The preview page has a header panel, a loading skeleton and failed and empty states. The business profile gains `invoiceLayout` (API v2.6).
 

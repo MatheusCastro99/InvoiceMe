@@ -25,7 +25,7 @@ Confirm each check with evidence from the code (`file:line`), not from memory.
 - A new resource router is mounted under `/api/v2/` in `NODEAPI/app.js`, before the 404 handler and `errorMiddleware`.
 - Every handler in `NODEAPI/controllers/` is wrapped in `asyncHandler`.
 - Errors are thrown as classes from `NODEAPI/utils/errors.js`; search the diff for `res.status(4` and `res.status(5` in controllers, middlewares and validators.
-- Successful answers carry `success` and `data`; error answers from `/api/v2/` handlers come only from `NODEAPI/middlewares/errorMiddleware.js` (the 404 handler in `app.js` is the one exception).
+- Successful answers carry `success` and `data`; error answers from `/api/v2/` handlers come only from `NODEAPI/middlewares/errorMiddleware.js` (the 404 handler in `app.js` passes a `NotFoundError` to it).
 - New user-facing messages are added to `RESPONSE_MESSAGES` in `NODEAPI/utils/constants.js`, not written as literals.
 
 ### Frontend API calls (ADR-002, ADR-014)
