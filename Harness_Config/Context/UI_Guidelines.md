@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last updated: 2026-12-16
+Last updated: 2026-12-18
 
 ## Purpose
 The interface and experience guardrails for InvoiceMe. They keep every screen in line with the [Project Vision](../../Docs/Project_Vision.md): a customer and invoice tracking web application for small businesses.
@@ -142,7 +142,6 @@ Plain and direct, in sentence case.
 - A button names the action as a verb and its object: "Create customer", "Delete customer".
 - A message says what happened and what to do next. It doesn't blame the user and uses no technical terms.
 - A toast names the finished action: "Customer created".
-- Each screen's copy is revised to this voice in its own Epic 4 phase (4.2 to 4.6); the "Screens" section below keeps the wording decided so far until then.
 
 ## Screens
 
@@ -278,7 +277,7 @@ Common to all three:
 - Account: while signed in, the navigation bar shows the signed-in name and a "Sign out" button
 
 ## Design system
-Lives in: Tailwind utility classes in the JSX, and `FRONTEND/src/index.css` for the few custom classes. Components come from MUI (`@mui/material`, `@mui/x-date-pickers`), with FontAwesome icons. The six color tokens and the surface tokens live in the `@theme` block of `FRONTEND/src/index.css`, the one place a color is defined. MUI reads them through `FRONTEND/src/theme.js`, whose palette points at those CSS variables and whose component defaults are the button kinds below (primary is `contained`, secondary `outlined`, danger `contained` with `color="error"`, quiet `text`); a MUI button takes its kind from `variant` and `color`, with no color classes. Paper, light glass and dark glass are Tailwind utilities in `index.css`, `paper`, `glass-panel` and `glass-nav` (the navigation bar's); use them rather than repeating their classes. The molten backdrop is the `PageBackdrop` component, rendered once in `App.jsx`. New screens use the tokens, and Tailwind's default steps, preferring the roles above. Existing pages keep their current classes until Epic 4 restyles them.
+Lives in: Tailwind utility classes in the JSX, and `FRONTEND/src/index.css` for the few custom classes. Components come from MUI (`@mui/material`, `@mui/x-date-pickers`), with FontAwesome icons. The six color tokens and the surface tokens live in the `@theme` block of `FRONTEND/src/index.css`, the one place a color is defined. MUI reads them through `FRONTEND/src/theme.js`, whose palette points at those CSS variables and whose component defaults are the button kinds below (primary is `contained`, secondary `outlined`, danger `contained` with `color="error"`, quiet `text`); a MUI button takes its kind from `variant` and `color`, with no color classes. Paper, light glass and dark glass are Tailwind utilities in `index.css`, `paper`, `glass-panel` and `glass-nav` (the navigation bar's); use them rather than repeating their classes. The molten backdrop is the `PageBackdrop` component, rendered once in `App.jsx`. New screens use the tokens, and Tailwind's default steps, preferring the roles above.
 
 Rules:
 - New screens and components take their components from MUI (ADR-011).

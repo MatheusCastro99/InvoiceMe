@@ -1,4 +1,4 @@
-# Decisions
+# Architecture Decision Record
 
 Last updated: 2026-12-18
 
@@ -117,7 +117,7 @@ Reason:
 
 Rules:
 - New code follows this rule now.
-- Field validity and its styling are state, rendered through `className`.
+- Field validity and its styling are state, rendered through MUI's `error` and `helperText` props for an invalid field, and through a state-driven `className` for a valid field's edge.
 - Mounting the app on `#root` in `main.jsx` is the one exception.
 
 Status: Accepted, current
@@ -135,16 +135,18 @@ Rules:
 Status: Accepted, current
 
 ### ADR-011
-MUI is the component library for the frontend. New screens and components use MUI components; `flowbite-react` is not used in new code.
+MUI is the component library for the frontend. New screens and components use MUI components; `flowbite-react` is not used.
 
 Reason:
 - Two component libraries give the screens two looks and two ways of doing the same thing.
-- MUI is already used on more screens than `flowbite-react`, which provides a single Select.
+- Epic 4 moved every screen to MUI and removed `flowbite-react`.
 
 Rules:
-- A component MUI provides is taken from MUI, not rebuilt or taken from another library.
+- An interactive control MUI provides (a button, field, select, picker, switch, dialog or pagination) is taken from MUI, not rebuilt or taken from another library.
+- Toasts come from `react-toastify`.
+- Tables, skeletons, tags and the initials avatar are Tailwind on plain HTML, as `UI_Guidelines.md` describes them.
 
-Status: Accepted, pending (the `flowbite-react` Select in `InvoicePage.jsx` replaced with MUI)
+Status: Accepted, current
 
 ### ADR-012
 Every money amount (line-item price, subtotal, tax, final price) is an integer number of cents in the database and the API; only the frontend's input and display convert to and from dollars.
@@ -184,7 +186,7 @@ Options considered (prices read on 2026-11-19, each on the provider's own page):
 - Neither Vercel (Passport is Enterprise-only and guards deployments) nor Cloudflare (Access guards apps for staff) signs in an app's own public users.
 
 Rules:
-- The frontend gets an access token from Entra External ID through Microsoft's browser sign-in SDK, and every `/api/v2/` request sends it as `Authorization: Bearer <token>`. The package is `@azure/msal-browser` 5.28 with `@azure/msal-react` 5.8.
+- The frontend gets an access token from Entra External ID through Microsoft's browser sign-in SDK, and every `/api/v2/` request sends it as `Authorization: Bearer <token>`. The package is `@azure/msal-browser` 5.31 with `@azure/msal-react` 5.9.
 - The API verifies the token itself: signature against Entra's published signing keys, issuer, audience and expiry, and that it carries the API's scope (or app role). A missing or failing token is answered with 401 through `errorMiddleware` (ADR-001). The package is `jose` 6.
 - The API stores no passwords, and the frontend holds no client secret.
 - Entra settings (tenant authority, client ids, API audience and scope) are environment variables, listed in each project's `.env.example` with no real value, and `VITE_`-prefixed on the frontend (ADR-007).
